@@ -4,9 +4,10 @@ const DB_NAME = "voxel_worlds_db";
 const DB_VERSION = 1;
 const STORE_NAME = "worlds";
 
-const WORLD_RADIUS = 14;
+const RENDER_RADIUS = 14;
+const STREAM_STEP = 8;
 const WORLD_MIN_Y = 0;
-const WORLD_MAX_Y = 18;
+const WORLD_MAX_Y = 24;
 const WATER_LEVEL = 4;
 const DAY_LENGTH_SECONDS = 240;
 
@@ -18,10 +19,12 @@ const BLOCK_DEFS = {
   4: { name: "Sand", color: 0xdcc682, solid: true },
   5: { name: "Wood", color: 0x6f4a2a, solid: true },
   6: { name: "Leaves", color: 0x3b7d36, solid: true },
-  7: { name: "Water", color: 0x3478c6, solid: false }
+  7: { name: "Water", color: 0x3478c6, solid: false, transparent: true },
+  8: { name: "Gravel", color: 0x898783, solid: true, falling: true },
+  9: { name: "Lava", color: 0xf06418, solid: false, transparent: true, liquid: true }
 };
 
-const HOTBAR_BLOCKS = [1, 2, 3, 4, 5, 6];
+const HOTBAR_BLOCKS = [1, 2, 3, 4, 5, 6, 8, 9];
 const CAMERA_MODES = ["1st", "2nd", "3rd"];
 
 const el = {
@@ -54,6 +57,11 @@ const el = {
   btnCamera: document.getElementById("btn-camera"),
   btnSave: document.getElementById("btn-save"),
   btnWorlds: document.getElementById("btn-worlds"),
+  btnPause: document.getElementById("btn-pause"),
+  pauseMenu: document.getElementById("pause-menu"),
+  btnResume: document.getElementById("btn-resume"),
+  btnPauseSave: document.getElementById("btn-pause-save"),
+  btnPauseMenu: document.getElementById("btn-pause-menu"),
   btnBreak: document.getElementById("btn-break"),
   btnPlace: document.getElementById("btn-place"),
   btnJump: document.getElementById("btn-jump"),
@@ -153,9 +161,9 @@ function keyOf(x, y, z) {
 
 function makeDefaultInventory(mode) {
   if (mode === "creative") {
-    return { 1: 99, 2: 99, 3: 99, 4: 99, 5: 99, 6: 99 };
+    return { 1: 99, 2: 99, 3: 99, 4: 99, 5: 99, 6: 99, 8: 99, 9: 99 };
   }
-  return { 1: 8, 2: 8, 3: 4, 4: 4, 5: 6, 6: 4 };
+  return { 1: 8, 2: 8, 3: 4, 4: 4, 5: 6, 6: 4, 8: 4, 9: 2 };
 }
 
 function createWorldRecord(name, gameMode, seedText) {
@@ -190,6 +198,7 @@ function getColumnHeight(x, z, seedNum) {
 let activeWorld = null;
 let seedNumber = 0;
 let baseBlocks = new Map();
+let streamCenterX = 0, streamCenterZ = 0, physicsAccumulator = 0, playerWalkTime = 0, isPaused = false;
 let worldMeshGroup = new THREE.Group();
 let cameraModeIndex = 0;
 let isFlying = false;
@@ -226,34 +235,32 @@ scene.add(sunLight);
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 90);
 
 const playerMesh = new THREE.Group();
-const bodyMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.56, 0.9, 0.32),
-  new THREE.MeshLambertMaterial({ color: 0x3b82f6 })
-);
-bodyMesh.position.y = 0.85;
-const headMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.46, 0.46, 0.46),
-  new THREE.MeshLambertMaterial({ color: 0xf1c27d })
-);
-headMesh.position.y = 1.54;
-const legsMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.5, 0.4, 0.28),
-  new THREE.MeshLambertMaterial({ color: 0x1e3a8a })
-);
-legsMesh.position.y = 0.2;
-playerMesh.add(bodyMesh, headMesh, legsMesh);
+const skinMat = new THREE.MeshLambertMaterial({ color: 0xd9a879 });
+const tunicMat = new THREE.MeshLambertMaterial({ color: 0x2e7890 });
+const trouserMat = new THREE.MeshLambertMaterial({ color: 0x35466f });
+const bootMat = new THREE.MeshLambertMaterial({ color: 0x49352c });
+const hairMat = new THREE.MeshLambertMaterial({ color: 0x49301f });
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0x17202a });
+function voxelPart(w,h,d,mat,x,y,z,parent=playerMesh) { const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); parent.add(m); return m; }
+voxelPart(.58,.76,.34,tunicMat,0,1.02,0);
+const headGroup=new THREE.Group(); headGroup.position.y=1.62; playerMesh.add(headGroup);
+voxelPart(.5,.5,.5,skinMat,0,0,0,headGroup); voxelPart(.52,.18,.52,hairMat,0,.2,-.015,headGroup);
+voxelPart(.12,.08,.035,eyeMat,-.12,.02,-.258,headGroup); voxelPart(.12,.08,.035,eyeMat,.12,.02,-.258,headGroup);
+const leftArm=new THREE.Group(), rightArm=new THREE.Group(); leftArm.position.set(-.39,1.31,0); rightArm.position.set(.39,1.31,0); playerMesh.add(leftArm,rightArm);
+for(const arm of [leftArm,rightArm]) { voxelPart(.2,.68,.24,tunicMat,0,-.27,0,arm); voxelPart(.2,.2,.24,skinMat,0,-.64,0,arm); }
+const leftLeg=new THREE.Group(), rightLeg=new THREE.Group(); leftLeg.position.set(-.16,.62,0); rightLeg.position.set(.16,.62,0); playerMesh.add(leftLeg,rightLeg);
+for(const leg of [leftLeg,rightLeg]) { voxelPart(.24,.58,.27,trouserMat,0,-.29,0,leg); voxelPart(.26,.18,.32,bootMat,0,-.61,-.025,leg); }
 scene.add(playerMesh);
 
-const blockMaterials = {};
-for (const [idStr, def] of Object.entries(BLOCK_DEFS)) {
-  const id = Number(idStr);
-  if (id === 0) continue;
-  blockMaterials[id] = new THREE.MeshLambertMaterial({
-    color: def.color,
-    transparent: id === 7,
-    opacity: id === 7 ? 0.68 : 1
-  });
+function makeBlockTexture(base, accent, seed) {
+ const c=document.createElement("canvas"); c.width=c.height=32; const x=c.getContext("2d"); x.fillStyle=base; x.fillRect(0,0,32,32); let n=seed>>>0;
+ for(let i=0;i<110;i++){ n=(Math.imul(n,1664525)+1013904223)>>>0; const a=n%32; n=(Math.imul(n,1664525)+1013904223)>>>0; const b=n%32; x.globalAlpha=.2+(n%6)*.1; x.fillStyle=accent; x.fillRect(a,b,1+(n>>>8)%3,1+(n>>>12)%3); } x.globalAlpha=1;
+ const t=new THREE.CanvasTexture(c); t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestMipmapNearestFilter; t.colorSpace=THREE.SRGBColorSpace; return t;
 }
+const palettes={1:["#57994b","#b1d46a"],2:["#805331","#b17b49"],3:["#777f87","#c0c4c8"],4:["#d8c17e","#f4e2a6"],5:["#704728","#b17b43"],6:["#397a3c","#8ebc55"],7:["#3478c6","#a1d8ed"],8:["#85827c","#c5c0b5"],9:["#ef5b13","#ffd447"]};
+const blockMaterials={};
+for(const [key,def] of Object.entries(BLOCK_DEFS)){const id=Number(key);if(!id)continue;blockMaterials[id]=new THREE.MeshLambertMaterial({map:makeBlockTexture(...palettes[id],id*173+41),transparent:!!def.transparent,opacity:id===7?.72:1,emissive:id===9?0x7b2400:0x000000,emissiveIntensity:id===9?.75:0});}
+
 const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
 
 function showToast(msg) {
@@ -263,65 +270,20 @@ function showToast(msg) {
   showToast._t = setTimeout(() => el.toast.classList.add("hidden"), 1500);
 }
 
-function generateBaseWorld(seedNum) {
-  baseBlocks = new Map();
-  for (let x = -WORLD_RADIUS; x <= WORLD_RADIUS; x++) {
-    for (let z = -WORLD_RADIUS; z <= WORLD_RADIUS; z++) {
-      const h = getColumnHeight(x, z, seedNum);
-      for (let y = WORLD_MIN_Y; y <= h; y++) {
-        let b = 3;
-        if (y === h) {
-          b = h <= WATER_LEVEL ? 4 : 1;
-        } else if (y >= h - 2) {
-          b = h <= WATER_LEVEL ? 4 : 2;
-        }
-        baseBlocks.set(keyOf(x, y, z), b);
-      }
-      if (h < WATER_LEVEL) {
-        for (let y = h + 1; y <= WATER_LEVEL; y++) {
-          baseBlocks.set(keyOf(x, y, z), 7);
-        }
-      } else if (Math.abs(x) > 2 || Math.abs(z) > 2) {
-        const treeRoll = noise2D(x * 3, z * 3, seedNum + 99);
-        if (treeRoll > 0.965 && Math.abs(x) < WORLD_RADIUS - 1 && Math.abs(z) < WORLD_RADIUS - 1) {
-          for (let ty = 1; ty <= 3; ty++) {
-            baseBlocks.set(keyOf(x, h + ty, z), 5);
-          }
-          for (let lx = -1; lx <= 1; lx++) {
-            for (let lz = -1; lz <= 1; lz++) {
-              baseBlocks.set(keyOf(x + lx, h + 4, z + lz), 6);
-            }
-          }
-          baseBlocks.set(keyOf(x, h + 5, z), 6);
-        }
-      }
-    }
-  }
+function getProceduralBlock(x,y,z) {
+ if(y<0||y>WORLD_MAX_Y)return 0; const h=getColumnHeight(x,z,seedNumber);
+ if(y<=h){if(y===h)return h<=WATER_LEVEL?4:1;if(y>=h-2)return h<=WATER_LEVEL?4:2;return 3;}
+ if(h<WATER_LEVEL&&y<=WATER_LEVEL)return 7;
+ const tree=noise2D(x*3,z*3,seedNumber+99)>.965 && (Math.abs(x)>2||Math.abs(z)>2);
+ if(tree){if(y>=h+1&&y<=h+3)return 5;if(y===h+4&&Math.abs(x%3)<=1&&Math.abs(z%3)<=1)return 6;if(y===h+5&&x%3===0&&z%3===0)return 6;}
+ return 0;
 }
-
-function getBlockAt(x, y, z) {
-  const k = keyOf(x, y, z);
-  if (activeWorld && Object.prototype.hasOwnProperty.call(activeWorld.modifications, k)) {
-    return activeWorld.modifications[k];
-  }
-  return baseBlocks.get(k) || 0;
-}
-
-function setBlockAt(x, y, z, id) {
-  if (!activeWorld) return;
-  if (x < -WORLD_RADIUS || x > WORLD_RADIUS || z < -WORLD_RADIUS || z > WORLD_RADIUS || y < WORLD_MIN_Y || y > WORLD_MAX_Y) {
-    return;
-  }
-  const k = keyOf(x, y, z);
-  const baseVal = baseBlocks.get(k) || 0;
-  if (id === baseVal) {
-    delete activeWorld.modifications[k];
-  } else {
-    activeWorld.modifications[k] = id;
-  }
-  rebuildWorldMeshes();
-  scheduleSave();
-}
+function generateBaseWorld(seedNum,cx=0,cz=0){seedNumber=seedNum;baseBlocks=new Map();streamCenterX=Math.floor(cx);streamCenterZ=Math.floor(cz);
+ for(let x=streamCenterX-RENDER_RADIUS;x<=streamCenterX+RENDER_RADIUS;x++)for(let z=streamCenterZ-RENDER_RADIUS;z<=streamCenterZ+RENDER_RADIUS;z++)for(let y=0;y<=WORLD_MAX_Y;y++){const b=getProceduralBlock(x,y,z);if(b)baseBlocks.set(keyOf(x,y,z),b);}}
+function getBaseBlockAt(x,y,z){const k=keyOf(x,y,z);return baseBlocks.has(k)?baseBlocks.get(k):getProceduralBlock(x,y,z);}
+function getBlockAt(x,y,z){const k=keyOf(x,y,z);if(activeWorld&&Object.prototype.hasOwnProperty.call(activeWorld.modifications,k))return activeWorld.modifications[k];return getBaseBlockAt(x,y,z);}
+function setBlockAt(x,y,z,id,rebuild=true){if(!activeWorld||y<0||y>WORLD_MAX_Y)return;const k=keyOf(x,y,z),base=getBaseBlockAt(x,y,z);if(id===base)delete activeWorld.modifications[k];else activeWorld.modifications[k]=id;if(rebuild)rebuildWorldMeshes();scheduleSave();}
+function streamWorldIfNeeded(){if(!activeWorld)return;const p=activeWorld.player;if(Math.abs(p.x-streamCenterX)>STREAM_STEP||Math.abs(p.z-streamCenterZ)>STREAM_STEP){generateBaseWorld(seedNumber,Math.floor(p.x),Math.floor(p.z));rebuildWorldMeshes();}}
 
 function isOpaque(id) {
   return id !== 0 && id !== 7;
@@ -349,8 +311,8 @@ function rebuildWorldMeshes() {
     worldMeshGroup.remove(worldMeshGroup.children[0]);
   }
   const buckets = new Map();
-  for (let x = -WORLD_RADIUS; x <= WORLD_RADIUS; x++) {
-    for (let z = -WORLD_RADIUS; z <= WORLD_RADIUS; z++) {
+  for (let x = streamCenterX - RENDER_RADIUS; x <= streamCenterX + RENDER_RADIUS; x++) {
+    for (let z = streamCenterZ - RENDER_RADIUS; z <= streamCenterZ + RENDER_RADIUS; z++) {
       for (let y = WORLD_MIN_Y; y <= WORLD_MAX_Y; y++) {
         const id = getBlockAt(x, y, z);
         if (id === 0 || !isExposed(x, y, z, id)) continue;
@@ -460,6 +422,20 @@ function placeSelectedBlock() {
     scheduleSave();
   }
 }
+
+function pauseGame(){if(!activeWorld||isPaused)return;isPaused=true;keys.clear();moveVec.x=moveVec.y=0;if(document.pointerLockElement)document.exitPointerLock();el.pauseMenu.classList.remove("hidden");}
+function resumeGame(){isPaused=false;el.pauseMenu.classList.add("hidden");}
+async function returnToMainMenu(){el.pauseMenu.classList.add("hidden");isPaused=false;await exitToWorldMenu();}
+function updateBlockPhysics(dt){physicsAccumulator+=dt;if(physicsAccumulator<.42)return;physicsAccumulator=0;const p=activeWorld.player,cx=Math.floor(p.x),cz=Math.floor(p.z);let changed=false;
+ for(let x=cx-6;x<=cx+6;x++)for(let z=cz-6;z<=cz+6;z++)for(let y=WORLD_MAX_Y-1;y>0;y--){const id=getBlockAt(x,y,z);if((id===4||id===8)&&(getBlockAt(x,y-1,z)===0||getBlockAt(x,y-1,z)===7)){setBlockAt(x,y, z,0,false);setBlockAt(x,y-1,z,id,false);changed=true;}}
+ let lavaNear=false;for(let x=cx-5;x<=cx+5;x++)for(let z=cz-5;z<=cz+5;z++)for(let y=Math.max(1,Math.floor(p.y)-2);y<=Math.floor(p.y)+4;y++)if(getBlockAt(x,y,z)===9){
+  if(Math.abs(x+.5-p.x)<1.25&&Math.abs(z+.5-p.z)<1.25&&Math.abs(y+.5-(p.y+.8))<1.5)lavaNear=true;
+  // A small, controlled spread keeps lava moving without flooding the whole world.
+  if(getBlockAt(x,y-1,z)===0&&Math.random()<.22){setBlockAt(x,y-1,z,9,false);changed=true;}
+  else if(Math.random()<.10){const dirs=[[1,0],[-1,0],[0,1],[0,-1]],d=dirs[Math.floor(Math.random()*dirs.length)];if(getBlockAt(x+d[0],y,z+d[1])===0){setBlockAt(x+d[0],y,z+d[1],9,false);changed=true;}}
+ }
+ if(lavaNear&&activeWorld.gameMode==="survival"){activeWorld.health=Math.max(0,activeWorld.health-1);if(activeWorld.health===0){activeWorld.health=20;p.x=streamCenterX+.5;p.z=streamCenterZ+.5;p.y=getColumnHeight(streamCenterX,streamCenterZ,seedNumber)+2.5;showToast("You respawned");}}
+ if(changed){rebuildWorldMeshes();scheduleSave();}}
 
 function renderHotbar() {
   if (!activeWorld) return;
@@ -605,7 +581,9 @@ function loadWorld(worldRecord) {
   seedNumber = hashSeed(activeWorld.seed);
   velocity.set(0, 0, 0);
   isFlying = false;
-  generateBaseWorld(seedNumber);
+  activeWorld.inventory = { ...makeDefaultInventory(activeWorld.gameMode), ...(activeWorld.inventory || {}) };
+  isPaused = false; el.pauseMenu.classList.add("hidden");
+  generateBaseWorld(seedNumber, Math.floor(activeWorld.player.x), Math.floor(activeWorld.player.z));
   rebuildWorldMeshes();
   renderHotbar();
   renderInventory();
@@ -682,7 +660,11 @@ el.btnCamera.addEventListener("click", () => {
 });
 
 el.btnSave.addEventListener("click", () => saveActiveWorldNow(true));
-el.btnWorlds.addEventListener("click", exitToWorldMenu);
+el.btnWorlds.addEventListener("click", pauseGame);
+el.btnPause.addEventListener("click", pauseGame);
+el.btnResume.addEventListener("click", resumeGame);
+el.btnPauseSave.addEventListener("click", () => saveActiveWorldNow(true));
+el.btnPauseMenu.addEventListener("click", returnToMainMenu);
 el.btnBreak.addEventListener("click", breakTargetedBlock);
 el.btnPlace.addEventListener("click", placeSelectedBlock);
 el.btnInventory.addEventListener("click", () => {
@@ -765,6 +747,7 @@ el.lookZone.addEventListener("pointerup", releaseLook);
 el.lookZone.addEventListener("pointercancel", releaseLook);
 
 window.addEventListener("keydown", (e) => {
+  if (isPaused) return;
   keys.add(e.code);
   if (!activeWorld) return;
   if (e.code === "KeyC") {
@@ -832,6 +815,8 @@ function updateCamera() {
 
   playerMesh.position.set(p.x, p.y, p.z);
   playerMesh.rotation.y = p.yaw;
+  const moving=Math.hypot(moveVec.x,moveVec.y)>.12||keys.has("KeyW")||keys.has("KeyA")||keys.has("KeyS")||keys.has("KeyD");
+  if(moving&&onGround){playerWalkTime+=.18;leftLeg.rotation.x=Math.sin(playerWalkTime)*.62;rightLeg.rotation.x=-Math.sin(playerWalkTime)*.62;leftArm.rotation.x=-Math.sin(playerWalkTime)*.48;rightArm.rotation.x=Math.sin(playerWalkTime)*.48;}else{leftLeg.rotation.x*=.75;rightLeg.rotation.x*=.75;leftArm.rotation.x*=.75;rightArm.rotation.x*=.75;}
   playerMesh.visible = mode !== "1st";
 
   if (mode === "1st") {
@@ -857,7 +842,7 @@ function animate(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
 
-  if (!activeWorld) return;
+  if (!activeWorld || isPaused) return;
 
   activeWorld.worldTime += dt;
   if (activeWorld.gameMode === "survival") {
@@ -892,10 +877,9 @@ function animate(now) {
   const dz = (forwardZ * -inputZ + rightZ * inputX) * speed * dt;
 
   const p = activeWorld.player;
-  const limit = WORLD_RADIUS + 0.6;
-  const nx = Math.max(-limit, Math.min(limit, p.x + dx));
+  const nx = p.x + dx;
   if (!collidesAt(nx, p.y, p.z)) p.x = nx;
-  const nz = Math.max(-limit, Math.min(limit, p.z + dz));
+  const nz = p.z + dz;
   if (!collidesAt(p.x, p.y, nz)) p.z = nz;
 
   if (keys.has("Space")) {
@@ -921,11 +905,13 @@ p.y = ny;
 onGround = false;
 }
 if (p.y < -4) {
-p.x = 0.5;
-p.z = 0.5;
-p.y = getColumnHeight(0, 0, seedNumber) + 2.5;
+p.x = streamCenterX + 0.5;
+p.z = streamCenterZ + 0.5;
+p.y = getColumnHeight(streamCenterX, streamCenterZ, seedNumber) + 2.5;
 velocity.y = 0;
 }
+streamWorldIfNeeded();
+updateBlockPhysics(dt);
 updateLighting();
 updateCamera();
 updateHUD();
