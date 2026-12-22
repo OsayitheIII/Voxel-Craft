@@ -20,7 +20,8 @@
   <div id="menu-screen" class="overlay-screen">
     <div class="menu-panel">
       <h1 class="game-title">VOXEL CRAFT</h1>
-      <p class="subtitle">Build a world. Make it yours.</p>
+      <p class="subtitle">A world built block by block.</p>
+      <div class="menu-tools"><button id="btn-skin-menu" class="btn" type="button">Customise Skin</button><button id="btn-shop-menu" class="btn" type="button" disabled title="Coming after the core game">Shop · Coming Soon</button></div>
 
       <div id="create-world-box" class="create-box">
         <input id="world-name-input" type="text" maxlength="32" placeholder="World name (e.g. Oak Valley)" />
@@ -99,7 +100,7 @@
     </div>
 
     <div class="action-buttons">
-      <button id="btn-break" class="touch-btn" type="button">Break</button>
+      <button id="btn-break" class="touch-btn break-btn" type="button" aria-label="Hold to punch and break block"><span class="break-symbol">✊</span><span class="break-label">HOLD</span><span id="break-progress" class="break-progress"></span></button>
       <button id="btn-place" class="touch-btn" type="button">Place</button>
       <button id="btn-jump" class="touch-btn" type="button">Jump</button>
       <button id="btn-fly" class="touch-btn hidden" type="button">Fly</button>
@@ -107,7 +108,7 @@
 
     <div class="bottom-bar">
       <div id="hotbar" class="hotbar"></div>
-      <button id="btn-inventory" class="hud-btn inv-btn" type="button">Inv</button>
+      <button id="btn-inventory" class="hud-btn inv-btn" type="button">Inv</button><button id="btn-craft" class="hud-btn" type="button">Craft</button><button id="btn-emotes" class="hud-btn" type="button">Emotes</button>
     </div>
 
     <div id="inventory-modal" class="inventory-modal hidden">
@@ -120,7 +121,27 @@
       </div>
     </div>
 
+    <div id="crafting-modal" class="inventory-modal hidden">
+      <div class="inventory-card craft-card">
+        <div class="inventory-header"><span id="craft-title">Crafting</span><button id="btn-close-craft" class="hud-btn" type="button">Close</button></div>
+        <p class="craft-hint">Choose ingredients in the 2 × 2 grid. Crafting table recipes unlock tools.</p>
+        <div id="craft-grid" class="craft-grid"></div>
+        <div class="craft-result-row"><span>Result</span><strong id="craft-result">Nothing yet</strong><button id="btn-craft-result" class="btn btn-primary" type="button" disabled>Craft</button></div>
+        <div id="craft-recipes" class="craft-recipes"></div>
+      </div>
+    </div>
+    <div id="emote-panel" class="emote-panel hidden"><button data-emote="wave">👋 Wave</button><button data-emote="cheer">🙌 Cheer</button><button data-emote="dance">🕺 Dance</button><button data-emote="sit">🪑 Sit</button></div>
     <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <div id="skin-modal" class="overlay-screen hidden">
+    <div class="menu-panel skin-panel"><h2 class="pause-title">CUSTOMISE SKIN</h2><p class="subtitle">Give your voxel explorer a look of their own.</p>
+      <label>Skin tone <input id="skin-tone" type="color" value="#d9a879"></label>
+      <label>Shirt <input id="skin-shirt" type="color" value="#2e7890"></label>
+      <label>Trousers <input id="skin-trousers" type="color" value="#35466f"></label>
+      <label>Hair <input id="skin-hair" type="color" value="#49301f"></label>
+      <div class="modal-actions"><button id="btn-save-skin" class="btn btn-primary" type="button">Save Skin</button><button id="btn-close-skin" class="btn" type="button">Back</button></div>
+    </div>
   </div>
 
   <div id="pause-menu" class="overlay-screen hidden">
