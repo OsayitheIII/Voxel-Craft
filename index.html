@@ -71,6 +71,7 @@
         <span id="hud-time" class="pill">Day 1 · 08:00</span>
       </div>
       <div class="top-actions">
+        <button id="btn-emotes" class="hud-btn" type="button">Emotes</button>
         <button id="btn-camera" class="hud-btn" type="button">Cam: 1st</button>
         <button id="btn-save" class="hud-btn" type="button">Save</button>
         <button id="btn-worlds" class="hud-btn" type="button">Pause</button>
@@ -78,17 +79,9 @@
       </div>
     </div>
 
-    <div id="survival-bars" class="survival-bars">
-      <div class="bar-wrap">
-        <span class="bar-label">HP</span>
-        <div class="bar-track"><div id="hp-fill" class="bar-fill hp"></div></div>
-        <span id="hp-text" class="bar-value">20</span>
-      </div>
-      <div class="bar-wrap">
-        <span class="bar-label">Food</span>
-        <div class="bar-track"><div id="hunger-fill" class="bar-fill hunger"></div></div>
-        <span id="hunger-text" class="bar-value">20</span>
-      </div>
+    <div id="survival-bars" class="survival-bars" aria-label="Health and hunger">
+      <div class="bar-wrap"><span id="hp-fill" class="bar-fill hp" aria-label="20 of 20 health">♥ ♥ ♥ ♥ ♥ ♥ ♥ ♥ ♥ ♥</span></div>
+      <div class="bar-wrap"><span id="hunger-fill" class="bar-fill hunger" aria-label="20 of 20 hunger">🍗 🍗 🍗 🍗 🍗 🍗 🍗 🍗 🍗 🍗</span></div>
     </div>
 
     <div id="look-zone" class="look-zone"></div>
@@ -108,7 +101,7 @@
 
     <div class="bottom-bar">
       <div id="hotbar" class="hotbar"></div>
-      <button id="btn-inventory" class="hud-btn inv-btn" type="button">Inv</button><button id="btn-craft" class="hud-btn" type="button">Craft</button><button id="btn-emotes" class="hud-btn" type="button">Emotes</button>
+      <button id="btn-inventory" class="hud-btn inv-btn" type="button">Inv</button><button id="btn-craft" class="hud-btn" type="button">Craft</button>
     </div>
 
     <div id="inventory-modal" class="inventory-modal hidden">
@@ -139,7 +132,9 @@
       <label>Skin tone <input id="skin-tone" type="color" value="#d9a879"></label>
       <label>Shirt <input id="skin-shirt" type="color" value="#2e7890"></label>
       <label>Trousers <input id="skin-trousers" type="color" value="#35466f"></label>
-      <label>Hair <input id="skin-hair" type="color" value="#49301f"></label>
+      <label>Hair colour <input id="skin-hair" type="color" value="#49301f"></label>
+      <label>Character <select id="skin-style"><option value="boy">Boy</option><option value="girl">Girl</option></select></label>
+      <label>Hairstyle <select id="hair-style"><option value="short">Short</option><option value="long">Long</option><option value="ponytail">Ponytail</option><option value="curly">Curly</option></select></label>
       <div class="modal-actions"><button id="btn-save-skin" class="btn btn-primary" type="button">Save Skin</button><button id="btn-close-skin" class="btn" type="button">Back</button></div>
     </div>
   </div>
