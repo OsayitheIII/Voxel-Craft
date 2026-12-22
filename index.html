@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Voxel Worlds</title>
+  <title>Voxel Craft</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
   {
@@ -13,21 +13,14 @@
     }
   }
 </script>
-
-    {
-      "imports": {
-        "three": "https://jsdelivr.net"
-      }
-    }
-  </script>
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
 
   <div id="menu-screen" class="overlay-screen">
     <div class="menu-panel">
-      <h1 class="game-title">VOXEL WORLDS</h1>
-      <p class="subtitle">Select a saved world or create a new one</p>
+      <h1 class="game-title">VOXEL CRAFT</h1>
+      <p class="subtitle">Build a world. Make it yours.</p>
 
       <div id="create-world-box" class="create-box">
         <input id="world-name-input" type="text" maxlength="32" placeholder="World name (e.g. Oak Valley)" />
@@ -79,7 +72,8 @@
       <div class="top-actions">
         <button id="btn-camera" class="hud-btn" type="button">Cam: 1st</button>
         <button id="btn-save" class="hud-btn" type="button">Save</button>
-        <button id="btn-worlds" class="hud-btn" type="button">Worlds</button>
+        <button id="btn-worlds" class="hud-btn" type="button">Pause</button>
+        <button id="btn-pause" class="hud-btn" type="button">Menu</button>
       </div>
     </div>
 
@@ -129,6 +123,15 @@
     <div id="toast" class="toast hidden"></div>
   </div>
 
+  <div id="pause-menu" class="overlay-screen hidden">
+    <div class="menu-panel pause-panel">
+      <div class="pause-kicker">GAME PAUSED</div><h2 class="pause-title">Take a breather.</h2>
+      <p class="subtitle">Your world is safe while you're away.</p>
+      <button id="btn-resume" class="btn btn-primary pause-main-btn" type="button">Resume Game</button>
+      <button id="btn-pause-save" class="btn pause-option" type="button">Save World</button>
+      <button id="btn-pause-menu" class="btn pause-option" type="button">Save &amp; Main Menu</button>
+    </div>
+  </div>
   <script type="module" src="script.js"></script>
 </body>
 </html>
