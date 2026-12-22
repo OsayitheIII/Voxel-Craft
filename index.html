@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Voxel Worlds</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://jsdelivr.net"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="menu-screen" class="overlay-screen">
+    <div class="menu-panel">
+      <h1 class="game-title">VOXEL WORLDS</h1>
+      <p class="subtitle">Select a saved world or create a new one</p>
+
+      <div id="create-world-box" class="create-box">
+        <input id="world-name-input" type="text" maxlength="32" placeholder="World name (e.g. Oak Valley)" />
+        <div class="create-row">
+          <select id="world-mode-select" aria-label="Game mode">
+            <option value="survival">Survival</option>
+            <option value="creative">Creative</option>
+          </select>
+          <input id="world-seed-input" type="text" maxlength="20" placeholder="Seed (optional)" />
+        </div>
+        <button id="create-world-btn" class="btn btn-primary" type="button">Create World</button>
+      </div>
+
+      <div class="world-list-header">
+        <span>Saved Worlds</span>
+        <span id="world-count">0</span>
+      </div>
+      <div id="world-list" class="world-list"></div>
+
+      <div id="rename-modal" class="inline-modal hidden">
+        <input id="rename-input" type="text" maxlength="32" placeholder="New world name" />
+        <div class="modal-actions">
+          <button id="rename-confirm-btn" class="btn btn-primary" type="button">Save Name</button>
+          <button id="rename-cancel-btn" class="btn" type="button">Cancel</button>
+        </div>
+      </div>
+
+      <div id="delete-modal" class="inline-modal hidden">
+        <p id="delete-prompt">Delete this world permanently?</p>
+        <div class="modal-actions">
+          <button id="delete-confirm-btn" class="btn btn-danger" type="button">Delete</button>
+          <button id="delete-cancel-btn" class="btn" type="button">Cancel</button>
+        </div>
+      </div>
+
+      <p id="menu-status" class="status-text"></p>
+    </div>
+  </div>
+
+  <div id="hud" class="hud hidden">
+    <div id="crosshair">+</div>
+
+    <div class="top-bar">
+      <div class="status-cluster">
+        <span id="hud-world-name" class="pill">World</span>
+        <span id="hud-mode" class="pill">Survival</span>
+        <span id="hud-time" class="pill">Day 1 · 08:00</span>
+      </div>
+      <div class="top-actions">
+        <button id="btn-camera" class="hud-btn" type="button">Cam: 1st</button>
+        <button id="btn-save" class="hud-btn" type="button">Save</button>
+        <button id="btn-worlds" class="hud-btn" type="button">Worlds</button>
+      </div>
+    </div>
+
+    <div id="survival-bars" class="survival-bars">
+      <div class="bar-wrap">
+        <span class="bar-label">HP</span>
+        <div class="bar-track"><div id="hp-fill" class="bar-fill hp"></div></div>
+        <span id="hp-text" class="bar-value">20</span>
+      </div>
+      <div class="bar-wrap">
+        <span class="bar-label">Food</span>
+        <div class="bar-track"><div id="hunger-fill" class="bar-fill hunger"></div></div>
+        <span id="hunger-text" class="bar-value">20</span>
+      </div>
+    </div>
+
+    <div id="look-zone" class="look-zone"></div>
+
+    <div id="joystick-zone" class="joystick-zone">
+      <div id="joystick-base" class="joystick-base">
+        <div id="joystick-stick" class="joystick-stick"></div>
+      </div>
+    </div>
+
+    <div class="action-buttons">
+      <button id="btn-break" class="touch-btn" type="button">Break</button>
+      <button id="btn-place" class="touch-btn" type="button">Place</button>
+      <button id="btn-jump" class="touch-btn" type="button">Jump</button>
+      <button id="btn-fly" class="touch-btn hidden" type="button">Fly</button>
+    </div>
+
+    <div class="bottom-bar">
+      <div id="hotbar" class="hotbar"></div>
+      <button id="btn-inventory" class="hud-btn inv-btn" type="button">Inv</button>
+    </div>
+
+    <div id="inventory-modal" class="inventory-modal hidden">
+      <div class="inventory-card">
+        <div class="inventory-header">
+          <span>Inventory</span>
+          <button id="btn-close-inv" class="hud-btn" type="button">Close</button>
+        </div>
+        <div id="inventory-grid" class="inventory-grid"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
