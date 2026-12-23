@@ -60,10 +60,7 @@ const el = {
   hudMode: document.getElementById("hud-mode"),
   hudTime: document.getElementById("hud-time"),
   survivalBars: document.getElementById("survival-bars"),
-  hpFill: document.getElementById("hp-fill"),
-  hpText: document.getElementById("hp-text"),
-  hungerFill: document.getElementById("hunger-fill"),
-  hungerText: document.getElementById("hunger-text"),
+  heartRow: document.getElementById("heart-row"), foodRow: document.getElementById("food-row"),
   btnCamera: document.getElementById("btn-camera"),
   btnSave: document.getElementById("btn-save"),
   btnWorlds: document.getElementById("btn-worlds"),
@@ -101,7 +98,8 @@ const el = {
   btnSaveSkin: document.getElementById("btn-save-skin"),
   btnCloseSkin: document.getElementById("btn-close-skin"),
   skinTone: document.getElementById("skin-tone"), skinShirt: document.getElementById("skin-shirt"),
-  skinTrousers: document.getElementById("skin-trousers"), skinHair: document.getElementById("skin-hair")
+  skinTrousers: document.getElementById("skin-trousers"), skinHair: document.getElementById("skin-hair"),
+  skinGender: document.getElementById("skin-gender"), skinHairstyle: document.getElementById("skin-hairstyle")
 };
 
 function openWorldsDB() {
@@ -209,7 +207,7 @@ function createWorldRecord(name, gameMode, seedText) {
     hunger: 20,
     selectedSlot: 0,
     inventory: makeDefaultInventory(gameMode),
-    skin: { tone: "#d9a879", shirt: "#2e7890", trousers: "#35466f", hair: "#49301f" },
+    skin: JSON.parse(localStorage.getItem("voxelCraftSkin")||"null") || { tone: "#d9a879", shirt: "#2e7890", trousers: "#35466f", hair: "#49301f", gender:"boy", hairstyle:"short" },
     player: { x: 0.5, y: spawnY, z: 0.5, yaw: 0, pitch: -0.1 },
     modifications: {}
   };
@@ -270,7 +268,13 @@ const eyeMat = new THREE.MeshBasicMaterial({ color: 0x17202a });
 function voxelPart(w,h,d,mat,x,y,z,parent=playerMesh) { const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); parent.add(m); return m; }
 voxelPart(.58,.76,.34,tunicMat,0,1.02,0);
 const headGroup=new THREE.Group(); headGroup.position.y=1.62; playerMesh.add(headGroup);
-voxelPart(.5,.5,.5,skinMat,0,0,0,headGroup); voxelPart(.52,.18,.52,hairMat,0,.2,-.015,headGroup);
+voxelPart(.5,.5,.5,skinMat,0,0,0,headGroup);
+const hairCap=voxelPart(.52,.18,.52,hairMat,0,.2,-.015,headGroup);
+const hairFringe=voxelPart(.54,.13,.16,hairMat,0,.105,-.245,headGroup);
+const hairLeft=voxelPart(.13,.43,.2,hairMat,-.235,-.13,-.015,headGroup);
+const hairRight=voxelPart(.13,.43,.2,hairMat,.235,-.13,-.015,headGroup);
+const hairPony=voxelPart(.2,.42,.2,hairMat,0,-.18,.29,headGroup);
+const hairSpikes=voxelPart(.54,.16,.5,hairMat,0,.32,-.015,headGroup);
 voxelPart(.12,.08,.035,eyeMat,-.12,.02,-.258,headGroup); voxelPart(.12,.08,.035,eyeMat,.12,.02,-.258,headGroup);
 const leftArm=new THREE.Group(), rightArm=new THREE.Group(); leftArm.position.set(-.39,1.31,0); rightArm.position.set(.39,1.31,0); playerMesh.add(leftArm,rightArm);
 for(const arm of [leftArm,rightArm]) { voxelPart(.2,.68,.24,tunicMat,0,-.27,0,arm); voxelPart(.2,.2,.24,skinMat,0,-.64,0,arm); }
@@ -278,14 +282,27 @@ const leftLeg=new THREE.Group(), rightLeg=new THREE.Group(); leftLeg.position.se
 for(const leg of [leftLeg,rightLeg]) { voxelPart(.24,.58,.27,trouserMat,0,-.29,0,leg); voxelPart(.26,.18,.32,bootMat,0,-.61,-.025,leg); }
 scene.add(playerMesh);
 
-function makeBlockTexture(base, accent, seed) {
- const c=document.createElement("canvas"); c.width=c.height=32; const x=c.getContext("2d"); x.fillStyle=base; x.fillRect(0,0,32,32); let n=seed>>>0;
- for(let i=0;i<110;i++){ n=(Math.imul(n,1664525)+1013904223)>>>0; const a=n%32; n=(Math.imul(n,1664525)+1013904223)>>>0; const b=n%32; x.globalAlpha=.2+(n%6)*.1; x.fillStyle=accent; x.fillRect(a,b,1+(n>>>8)%3,1+(n>>>12)%3); } x.globalAlpha=1;
+function makeBlockTexture(base, accent, seed, type=0) {
+ const c=document.createElement("canvas"); c.width=c.height=64; const x=c.getContext("2d");
+ x.fillStyle=base; x.fillRect(0,0,64,64); let n=seed>>>0;
+ const rnd=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};
+ // layered pixel clusters, mineral flecks, seams and directional highlights
+ for(let i=0;i<230;i++){const xx=Math.floor(rnd()*64),yy=Math.floor(rnd()*64),s=1+Math.floor(rnd()*4);x.globalAlpha=.16+rnd()*.42;x.fillStyle=rnd()>.48?accent:(rnd()>.5?"#ffffff":"#101820");x.fillRect(xx,yy,s,s);}
+ x.globalAlpha=.28;x.strokeStyle=accent;x.lineWidth=1;
+ for(let y=0;y<64;y+=16){x.beginPath();x.moveTo(0,y+.5);x.lineTo(64,y+.5);x.stroke();}
+ for(let i=0;i<22;i++){const xx=Math.floor(rnd()*60),yy=Math.floor(rnd()*60);x.globalAlpha=.35+rnd()*.4;x.fillStyle=accent;x.fillRect(xx,yy,2+Math.floor(rnd()*5),1+Math.floor(rnd()*3));}
+ // Material-specific pixel-art detailing so each block reads differently.
+ if([1,16,17,18,19].includes(type)){for(let i=0;i<34;i++){const xx=Math.floor(rnd()*64),yy=38+Math.floor(rnd()*25);x.globalAlpha=.45;x.strokeStyle=type===17?"#d8c36a":"#c3e88a";x.beginPath();x.moveTo(xx,yy);x.lineTo(xx+(rnd()-.5)*5,yy-2-rnd()*7);x.stroke();}}
+ if(type===2||type===5){x.globalAlpha=.4;x.strokeStyle=type===2?"#d9a06a":"#d29a59";for(let i=0;i<7;i++){const xx=5+i*9;x.beginPath();x.moveTo(xx,0);x.bezierCurveTo(xx-4,18,xx+4,42,xx,64);x.stroke();}x.globalAlpha=.5;x.strokeStyle="#4b2d1c";x.strokeRect(3,3,58,58);}
+ if([3,8,15].includes(type)){x.globalAlpha=.55;x.strokeStyle=type===15?"#9294ad":"#353b43";x.lineWidth=2;for(let i=0;i<7;i++){const xx=Math.floor(rnd()*55),yy=Math.floor(rnd()*55);x.beginPath();x.moveTo(xx,yy);x.lineTo(xx+4+rnd()*8,yy+3+rnd()*7);x.lineTo(xx+7+rnd()*9,yy+10+rnd()*7);x.stroke();}}
+ if([10,11,12,13,14].includes(type)){const glow=type===14?"#a9ffff":type===13?"#ffe477":type===12?"#e6d9ce":"#d9a27b";for(let i=0;i<12;i++){const xx=3+Math.floor(rnd()*56),yy=3+Math.floor(rnd()*56);x.globalAlpha=.9;x.fillStyle=glow;x.fillRect(xx,yy,3+Math.floor(rnd()*3),3+Math.floor(rnd()*3));x.globalAlpha=.5;x.fillStyle="#ffffff";x.fillRect(xx,yy,2,1);}}
+ if(type===6){x.globalAlpha=.35;for(let i=0;i<18;i++){const xx=Math.floor(rnd()*64),yy=Math.floor(rnd()*64);x.fillStyle=i%2?"#b6f27c":"#174c2b";x.fillRect(xx,yy,4,4);}}
+ x.globalAlpha=.22;x.fillStyle="#ffffff";x.fillRect(0,0,64,2);x.fillRect(0,0,2,64);x.globalAlpha=.2;x.fillStyle="#000000";x.fillRect(0,62,64,2);x.fillRect(62,0,2,64);x.globalAlpha=1;
  const t=new THREE.CanvasTexture(c); t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestMipmapNearestFilter; t.colorSpace=THREE.SRGBColorSpace; return t;
 }
 const palettes={1:["#57994b","#b1d46a"],16:["#527b48","#9ab76a"],17:["#a99a42","#d5c66a"],18:["#25864a","#6acb68"],19:["#438b40","#9bcf62"],2:["#805331","#b17b49"],3:["#777f87","#c0c4c8"],4:["#d8c17e","#f4e2a6"],5:["#704728","#b17b43"],6:["#397a3c","#8ebc55"],7:["#3478c6","#a1d8ed"],8:["#85827c","#c5c0b5"],9:["#ef5b13","#ffd447"],10:["#303238","#101114"],11:["#a75c38","#e19b64"],12:["#8f8276","#d2c5b5"],13:["#c49a27","#ffe16a"],14:["#268e9a","#a3ffff"],15:["#30303b","#686879"]};
 const blockMaterials={};
-for(const [key,def] of Object.entries(BLOCK_DEFS)){const id=Number(key);if(!id)continue;blockMaterials[id]=new THREE.MeshLambertMaterial({map:makeBlockTexture(...palettes[id],id*173+41),transparent:!!def.transparent,opacity:id===7?.72:1,emissive:id===9?0x7b2400:0x000000,emissiveIntensity:id===9?.75:0});}
+for(const [key,def] of Object.entries(BLOCK_DEFS)){const id=Number(key);if(!id)continue;blockMaterials[id]=new THREE.MeshLambertMaterial({map:makeBlockTexture(...palettes[id],id*173+41,id),transparent:!!def.transparent,opacity:id===7?.72:1,emissive:id===9?0x7b2400:0x000000,emissiveIntensity:id===9?.75:0});}
 
 const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
 
@@ -541,7 +558,10 @@ function recipeForSelection(){const chosen=craftSelection.filter(Boolean);if(cho
 function renderCrafting(){if(!activeWorld)return;el.craftTitle.textContent=hasCraftingTable()?"Crafting Table · 3×3 recipes":"Pocket Crafting · 2×2";el.craftGrid.innerHTML="";const slotCount=hasCraftingTable()?9:4;el.craftGrid.style.gridTemplateColumns=hasCraftingTable()?"repeat(3,minmax(0,1fr))":"repeat(2,minmax(0,1fr))";for(let i=0;i<slotCount;i++){const b=document.createElement("button");b.className="craft-slot";b.type="button";const v=craftSelection[i];b.innerHTML=v?`${itemLabel(v)}<small>Tap to clear</small>`:"+ Add item";b.addEventListener("click",()=>{const choices=["5","plank","stick","3","iron_ore","crystal_shard"];const available=choices.filter(k=>(activeWorld.inventory[k]||0)>0);if(!available.length){showToast("You need ingredients first");return;}const cur=craftSelection[i];craftSelection[i]=cur?available[(available.indexOf(cur)+1)%available.length]:available[0];renderCrafting();});el.craftGrid.appendChild(b);}const recipe=recipeForSelection();el.craftResult.textContent=recipe?`${recipe.out.qty} × ${itemLabel(recipe.out.item)}`:"No matching recipe";el.btnCraftResult.disabled=!recipe;el.craftRecipes.innerHTML="";CRAFT_RECIPES.filter(r=>!r.station||hasCraftingTable()).forEach(r=>{const b=document.createElement("button");b.type="button";b.textContent=`${r.name} — ${Object.entries(r.needs).map(([k,n])=>`${n} ${itemLabel(k)}`).join(" + ")}`;b.addEventListener("click",()=>{const keys=Object.keys(r.needs);craftSelection.fill(null);let i=0;keys.forEach(k=>{for(let n=0;n<r.needs[k]&&i<9;n++)craftSelection[i++]=k;});renderCrafting();});el.craftRecipes.appendChild(b);});}
 function itemLabel(k){return BLOCK_DEFS[Number(k)]?.name||({plank:"Plank",stick:"Stick",crafting_table:"Crafting Table",wood_pickaxe:"Wood Pickaxe",stone_pickaxe:"Stone Pickaxe",iron_pickaxe:"Iron Pickaxe",crystal_pickaxe:"Crystal Pickaxe",coal:"Coal",copper_ore:"Copper Ore",iron_ore:"Iron Ore",gold_ore:"Gold Ore",crystal_shard:"Crystal Shard",deepstone:"Deepstone"}[k]||String(k));}
 function craftSelected(){const r=recipeForSelection();if(!r)return;for(const [k,n] of Object.entries(r.needs)){activeWorld.inventory[k]-=n;if(activeWorld.inventory[k]<=0)delete activeWorld.inventory[k];}activeWorld.inventory[r.out.item]=(activeWorld.inventory[r.out.item]||0)+r.out.qty;craftSelection.fill(null);renderCrafting();renderInventory();renderHotbar();scheduleSave();showToast(`Crafted ${itemLabel(r.out.item)}`);}
-function applySkin(skin){if(!skin)return;skinMat.color.set(skin.tone||"#d9a879");tunicMat.color.set(skin.shirt||"#2e7890");trouserMat.color.set(skin.trousers||"#35466f");hairMat.color.set(skin.hair||"#49301f");}
+function applySkin(skin){if(!skin)return;skinMat.color.set(skin.tone||"#d9a879");tunicMat.color.set(skin.shirt||"#2e7890");trouserMat.color.set(skin.trousers||"#35466f");hairMat.color.set(skin.hair||"#49301f");
+ const style=skin.hairstyle||"short";hairFringe.visible=style==="fringe"||style==="long";hairLeft.visible=style==="long";hairRight.visible=style==="long";hairPony.visible=style==="ponytail";hairSpikes.visible=style==="spiky";hairCap.scale.y=style==="spiky"?.75:1;
+ playerMesh.userData.gender=skin.gender||"boy";
+}
 let activeEmote="";let emoteTimer=0;
 function playEmote(name){if(!activeWorld)return;activeEmote=name;emoteTimer=2.4;el.emotePanel.classList.add("hidden");showToast(`Emote: ${name}`);}
 
@@ -613,10 +633,12 @@ function updateHUD() {
   const isSurvival = activeWorld.gameMode === "survival";
   el.survivalBars.classList.toggle("hidden", !isSurvival);
   el.btnFly.classList.toggle("hidden", isSurvival);
-  el.hpFill.style.width = `${(activeWorld.health / 20) * 100}%`;
-  el.hpText.textContent = String(Math.round(activeWorld.health));
-  el.hungerFill.style.width = `${(activeWorld.hunger / 20) * 100}%`;
-  el.hungerText.textContent = String(Math.round(activeWorld.hunger));
+  const hearts=Math.max(0,Math.min(20,Math.round(activeWorld.health)));
+  const food=Math.max(0,Math.min(20,Math.round(activeWorld.hunger)));
+  el.heartRow.innerHTML=Array.from({length:10},(_,i)=>`<span class="heart-icon ${hearts<i*2+1?"empty":""}">${hearts>=i*2+2?"♥":hearts===i*2+1?"♥":"♥"}</span>`).join("");
+  el.heartRow.querySelectorAll(".heart-icon").forEach((node,i)=>{node.style.opacity=hearts>=i*2+1?"1":".25";node.textContent=hearts>=i*2+2?"♥":hearts===i*2+1?"♥":"♥";});
+  el.foodRow.innerHTML=Array.from({length:10},(_,i)=>`<span class="food-icon ${food<i*2+1?"empty":""}">🍗</span>`).join("");
+  el.foodRow.querySelectorAll(".food-icon").forEach((node,i)=>node.style.opacity=food>=i*2+1?"1":".25");
   el.btnCamera.textContent = `Cam: ${CAMERA_MODES[cameraModeIndex]}`;
 }
 
@@ -732,9 +754,9 @@ async function exitToWorldMenu() {
   await refreshWorldList();
 }
 
-el.btnSkinMenu.addEventListener("click",()=>{el.skinModal.classList.remove("hidden");const s=activeWorld?.skin||{tone:"#d9a879",shirt:"#2e7890",trousers:"#35466f",hair:"#49301f"};el.skinTone.value=s.tone;el.skinShirt.value=s.shirt;el.skinTrousers.value=s.trousers;el.skinHair.value=s.hair;});
+el.btnSkinMenu.addEventListener("click",()=>{el.skinModal.classList.remove("hidden");const s=activeWorld?.skin||JSON.parse(localStorage.getItem("voxelCraftSkin")||"null")||{tone:"#d9a879",shirt:"#2e7890",trousers:"#35466f",hair:"#49301f",gender:"boy",hairstyle:"short"};el.skinTone.value=s.tone;el.skinShirt.value=s.shirt;el.skinTrousers.value=s.trousers;el.skinHair.value=s.hair;el.skinGender.value=s.gender||"boy";el.skinHairstyle.value=s.hairstyle||"short";});
 el.btnCloseSkin.addEventListener("click",()=>el.skinModal.classList.add("hidden"));
-el.btnSaveSkin.addEventListener("click",()=>{const s={tone:el.skinTone.value,shirt:el.skinShirt.value,trousers:el.skinTrousers.value,hair:el.skinHair.value};if(activeWorld){activeWorld.skin=s;scheduleSave();}localStorage.setItem("voxelCraftSkin",JSON.stringify(s));applySkin(s);el.skinModal.classList.add("hidden");showToast("Skin saved");});
+el.btnSaveSkin.addEventListener("click",()=>{const s={tone:el.skinTone.value,shirt:el.skinShirt.value,trousers:el.skinTrousers.value,hair:el.skinHair.value,gender:el.skinGender.value,hairstyle:el.skinHairstyle.value};try{localStorage.setItem("voxelCraftSkin",JSON.stringify(s));if(activeWorld){activeWorld.skin=s;scheduleSave();}applySkin(s);el.skinModal.classList.add("hidden");showToast("Skin saved");}catch(err){showToast("Could not save skin on this device");console.error(err);}});
 el.btnCraft.addEventListener("click",()=>{if(!activeWorld)return;craftSelection.fill(null);renderCrafting();el.craftingModal.classList.remove("hidden");});
 el.btnCloseCraft.addEventListener("click",()=>el.craftingModal.classList.add("hidden"));
 el.btnCraftResult.addEventListener("click",craftSelected);
