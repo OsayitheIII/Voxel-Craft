@@ -1,5 +1,18 @@
 import * as THREE from "three";
 
+// Startup diagnostics: surface JavaScript/module errors in the main menu.
+window.addEventListener("error", (event) => {
+  const status = document.getElementById("menu-status");
+  if (status) status.textContent = "Startup error: " + (event.message || "Unknown error");
+});
+window.addEventListener("unhandledrejection", (event) => {
+  const status = document.getElementById("menu-status");
+  if (status) {
+    const reason = event.reason && event.reason.message ? event.reason.message : String(event.reason || "Unknown error");
+    status.textContent = "Startup error: " + reason;
+  }
+});
+
 const DB_NAME = "voxel_worlds_db";
 const DB_VERSION = 1;
 const STORE_NAME = "worlds";
@@ -241,9 +254,16 @@ let joystickOrigin = { x: 0, y: 0 };
 let lookPointerId = null;
 let lastLook = { x: 0, y: 0 };
 
-const renderer = new THREE.WebGLRenderer({ canvas: el.canvas, antialias: false, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-renderer.setSize(window.innerWidth, window.innerHeight);
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: el.canvas, antialias: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+} catch (error) {
+  console.error("WebGL renderer unavailable:", error);
+  if (el.menuStatus) el.menuStatus.textContent = "3D graphics could not start on this browser. Menu controls may still work.";
+  renderer = { setPixelRatio() {}, setSize() {}, render() {} };
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
@@ -787,16 +807,21 @@ el.emotePanel.querySelectorAll("[data-emote]").forEach(b=>b.addEventListener("cl
 el.btnBreak.addEventListener("click",e=>{e.preventDefault();if(mining.active){stopMining();return;}startMining();});
 
 el.createWorldBtn.addEventListener("click", async () => {
-  const world = createWorldRecord(
-    el.worldNameInput.value,
-    el.worldModeSelect.value,
-    el.worldSeedInput.value
-  );
-  await dbPutWorld(world);
-  el.worldNameInput.value = "";
-  el.worldSeedInput.value = "";
-  await refreshWorldList();
-  loadWorld(world);
+  try {
+    const world = createWorldRecord(
+      el.worldNameInput.value,
+      el.worldModeSelect.value,
+      el.worldSeedInput.value
+    );
+    await dbPutWorld(world);
+    el.worldNameInput.value = "";
+    el.worldSeedInput.value = "";
+    await refreshWorldList();
+    loadWorld(world);
+  } catch (error) {
+    console.error("Could not create world:", error);
+    if (el.menuStatus) el.menuStatus.textContent = "Could not create world: " + (error.message || error);
+  }
 });
 
 el.renameConfirmBtn.addEventListener("click", async () => {
@@ -1073,8 +1098,7 @@ function animate(now) {
   }
 
   if (isFlying) {
-    velocity.y *= 0.8
-5;
+    velocity.y *= 0.85;
 } else {
 velocity.y -= 18 * dt;
 }
