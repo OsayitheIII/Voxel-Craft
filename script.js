@@ -359,21 +359,43 @@ function villageBlock(x,y,z){
  return 0;
 }
 function treeBlock(x,y,z,biome){
- const cell=biome==="jungle"?7:biome==="forest"?9:11;
- const gx=Math.floor(x/cell),gz=Math.floor(z/cell);
+ // Minecraft-style trees: tall exposed trunks with stepped, blocky crowns.
+ const spacing = biome === "jungle" ? 17 : biome === "taiga" || biome === "coniferous" ? 15 : biome === "savannah" ? 19 : 16;
+ const gx=Math.floor(x/spacing),gz=Math.floor(z/spacing);
  for(let ax=gx-1;ax<=gx+1;ax++)for(let az=gz-1;az<=gz+1;az++){
-  const tx=ax*cell+Math.floor(noise2D(ax,az,seedNumber+3301)*cell);
-  const tz=az*cell+Math.floor(noise2D(ax,az,seedNumber+3302)*cell);
-  if(Math.abs(tx-x)>4||Math.abs(tz-z)>4||noise2D(ax,az,seedNumber+3303)<(biome==="plains"?.82:biome==="savannah"?.76:.24))continue;
-  const h=getColumnHeight(tx,tz,seedNumber),tall=biome==="jungle"?8:biome==="taiga"||biome==="coniferous"?7:biome==="savannah"?5:6;
-  const dx=x-tx,dz=z-tz,dist=Math.max(Math.abs(dx),Math.abs(dz));
-  if(x===tx&&z===tz&&y>h&&y<=h+tall)return 5;
-  const top=h+tall;
-  if(y>=top-3&&y<=top+1){
-   const radius=biome==="jungle"?3:biome==="savannah"?2:biome==="taiga"||biome==="coniferous"?2:3;
-   const layer=top-y,allowed=biome==="taiga"||biome==="coniferous"?Math.max(0,radius-Math.floor(layer*.65)):radius-(layer===0?1:0);
-   if(dist<=allowed && !(dx===0&&dz===0&&y<=h+tall))return 6;
+  const tx=ax*spacing+Math.floor(noise2D(ax,az,seedNumber+3301)*spacing);
+  const tz=az*spacing+Math.floor(noise2D(ax,az,seedNumber+3302)*spacing);
+  // Sparse placement leaves open clearings and prevents hedge-like walls.
+  const density=noise2D(ax,az,seedNumber+3303);
+  if(density>(biome==="jungle"?.48:biome==="forest"?.34:biome==="taiga"||biome==="coniferous"?.32:biome==="savannah"?.18:.22))continue;
+  if(Math.abs(tx-x)>5||Math.abs(tz-z)>5)continue;
+  const h=getColumnHeight(tx,tz,seedNumber);
+  const jungle=biome==="jungle",pine=biome==="taiga"||biome==="coniferous",savanna=biome==="savannah";
+  const trunk=jungle?12+Math.floor(noise2D(ax,az,seedNumber+3310)*3):pine?9+Math.floor(noise2D(ax,az,seedNumber+3310)*3):savanna?7+Math.floor(noise2D(ax,az,seedNumber+3310)*2):8+Math.floor(noise2D(ax,az,seedNumber+3310)*3);
+  const top=h+trunk,dx=x-tx,dz=z-tz,dist=Math.max(Math.abs(dx),Math.abs(dz));
+  if(dx===0&&dz===0&&y>h&&y<=top)return 5;
+  // Acacia crowns are broad and flat, with a short visible branch.
+  if(savanna){
+   if(y===top-2&&((Math.abs(dx)<=2&&dz===0)||(Math.abs(dz)<=2&&dx===0)))return 5;
+   if(y>=top-1&&y<=top+1&&dist<=3&&!(dist===3&&((dx+dz)%2!==0)))return 6;
+   continue;
   }
+  if(pine){
+   const layer=top-y;
+   if(layer>=0&&layer<=7){
+    const radius=layer<=1?2:layer<=3?3:layer<=5?2:1;
+    if(dist<=radius && !(dist===radius&&((dx*7+dz*11+y)%4===0)))return 6;
+   }
+   continue;
+  }
+  // Oak/jungle crowns use stepped layers, leaving a clear trunk below.
+  const crownBase=top-(jungle?4:3);
+  if(y>=crownBase&&y<=top+2){
+   const layer=top-y;
+   const radius=jungle?(layer>=0&&layer<=1?4:layer<=3?3:2):(layer>=0&&layer<=1?2:layer===2?3:2);
+   if(dist<=radius && !(dist===radius&&((dx*3+dz*5+y)%5===0)))return 6;
+  }
+  if(jungle&&y===top-5&&dist<=1)return 6;
  }
  return 0;
 }
