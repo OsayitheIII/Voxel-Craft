@@ -27,7 +27,11 @@ const BLOCK_DEFS = {
   12: { name: "Iron Ore", color: 0xb7a99b, solid: true, ore: true },
   13: { name: "Gold Ore", color: 0xe4bd42, solid: true, ore: true },
   14: { name: "Crystal Ore", color: 0x56d5d0, solid: true, ore: true },
-  15: { name: "Deepstone", color: 0x41414f, solid: true }
+  15: { name: "Deepstone", color: 0x41414f, solid: true },
+  16: { name: "Taiga Grass", color: 0x527b48, solid: true },
+  17: { name: "Savannah Grass", color: 0xb0a34a, solid: true },
+  18: { name: "Jungle Grass", color: 0x31964c, solid: true },
+  19: { name: "Forest Grass", color: 0x4d9a45, solid: true }
 };
 
 const HOTBAR_BLOCKS = [1, 2, 3, 4, 5, 6, 8, 9];
@@ -57,7 +61,9 @@ const el = {
   hudTime: document.getElementById("hud-time"),
   survivalBars: document.getElementById("survival-bars"),
   hpFill: document.getElementById("hp-fill"),
+  hpText: document.getElementById("hp-text"),
   hungerFill: document.getElementById("hunger-fill"),
+  hungerText: document.getElementById("hunger-text"),
   btnCamera: document.getElementById("btn-camera"),
   btnSave: document.getElementById("btn-save"),
   btnWorlds: document.getElementById("btn-worlds"),
@@ -95,8 +101,7 @@ const el = {
   btnSaveSkin: document.getElementById("btn-save-skin"),
   btnCloseSkin: document.getElementById("btn-close-skin"),
   skinTone: document.getElementById("skin-tone"), skinShirt: document.getElementById("skin-shirt"),
-  skinTrousers: document.getElementById("skin-trousers"), skinHair: document.getElementById("skin-hair"),
-  skinStyle: document.getElementById("skin-style"), hairStyle: document.getElementById("hair-style")
+  skinTrousers: document.getElementById("skin-trousers"), skinHair: document.getElementById("skin-hair")
 };
 
 function openWorldsDB() {
@@ -181,11 +186,6 @@ function keyOf(x, y, z) {
   return `${x},${y},${z}`;
 }
 
-const DEFAULT_SKIN = { tone: "#d9a879", shirt: "#2e7890", trousers: "#35466f", hair: "#49301f", style: "boy", hairstyle: "short" };
-function readSavedSkin() {
-  try { return { ...DEFAULT_SKIN, ...(JSON.parse(localStorage.getItem("voxelCraftSkin") || "null") || {}) }; }
-  catch { return { ...DEFAULT_SKIN }; }
-}
 function makeDefaultInventory(mode) {
   if (mode === "creative") return Object.fromEntries(HOTBAR_BLOCKS.map(id => [id, 99]));
   return {};
@@ -209,7 +209,7 @@ function createWorldRecord(name, gameMode, seedText) {
     hunger: 20,
     selectedSlot: 0,
     inventory: makeDefaultInventory(gameMode),
-    skin: readSavedSkin(),
+    skin: { tone: "#d9a879", shirt: "#2e7890", trousers: "#35466f", hair: "#49301f" },
     player: { x: 0.5, y: spawnY, z: 0.5, yaw: 0, pitch: -0.1 },
     modifications: {}
   };
@@ -230,7 +230,6 @@ let cameraModeIndex = 0;
 let isFlying = false;
 let velocity = new THREE.Vector3();
 let onGround = false;
-let fallStartY = null;
 let saveTimer = null;
 let autoSaveInterval = null;
 let hungerAccumulator = 0;
@@ -269,17 +268,9 @@ const bootMat = new THREE.MeshLambertMaterial({ color: 0x49352c });
 const hairMat = new THREE.MeshLambertMaterial({ color: 0x49301f });
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0x17202a });
 function voxelPart(w,h,d,mat,x,y,z,parent=playerMesh) { const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); parent.add(m); return m; }
-const torsoMesh = voxelPart(.58,.76,.34,tunicMat,0,1.02,0);
-const girlTunicHem = voxelPart(.70,.28,.40,tunicMat,0,.72,0); girlTunicHem.visible = false;
+voxelPart(.58,.76,.34,tunicMat,0,1.02,0);
 const headGroup=new THREE.Group(); headGroup.position.y=1.62; playerMesh.add(headGroup);
-voxelPart(.5,.5,.5,skinMat,0,0,0,headGroup);
-const hairGroups = {};
-function makeHair(name, parts) { const g = new THREE.Group(); g.name = name; headGroup.add(g); for (const a of parts) voxelPart(a[0],a[1],a[2],hairMat,a[3],a[4],a[5],g); hairGroups[name] = g; }
-// Each hairstyle is built from small blocky pieces around the head.
-makeHair("short", [[.52,.18,.52,0,.2,-.015],[.52,.16,.16,0,.03,.19]]);
-makeHair("long", [[.52,.18,.52,0,.2,-.015],[.14,.48,.22,-.23,-.17,.04],[.14,.48,.22,.23,-.17,.04],[.52,.18,.18,0,-.12,.18]]);
-makeHair("ponytail", [[.52,.18,.52,0,.2,-.015],[.14,.3,.14,.25,-.02,.2],[.14,.34,.14,.32,-.31,.22]]);
-makeHair("curly", [[.52,.18,.52,0,.2,-.015],[.18,.18,.18,-.22,.08,.12],[.18,.18,.18,0,.08,.15],[.18,.18,.18,.22,.08,.12],[.14,.16,.14,-.2,-.08,.12],[.14,.16,.14,.2,-.08,.12]]);
+voxelPart(.5,.5,.5,skinMat,0,0,0,headGroup); voxelPart(.52,.18,.52,hairMat,0,.2,-.015,headGroup);
 voxelPart(.12,.08,.035,eyeMat,-.12,.02,-.258,headGroup); voxelPart(.12,.08,.035,eyeMat,.12,.02,-.258,headGroup);
 const leftArm=new THREE.Group(), rightArm=new THREE.Group(); leftArm.position.set(-.39,1.31,0); rightArm.position.set(.39,1.31,0); playerMesh.add(leftArm,rightArm);
 for(const arm of [leftArm,rightArm]) { voxelPart(.2,.68,.24,tunicMat,0,-.27,0,arm); voxelPart(.2,.2,.24,skinMat,0,-.64,0,arm); }
@@ -288,15 +279,11 @@ for(const leg of [leftLeg,rightLeg]) { voxelPart(.24,.58,.27,trouserMat,0,-.29,0
 scene.add(playerMesh);
 
 function makeBlockTexture(base, accent, seed) {
- const c=document.createElement("canvas"); c.width=c.height=48; const x=c.getContext("2d");
- x.fillStyle=base; x.fillRect(0,0,48,48); let n=seed>>>0;
- // Restrained, tile-friendly mottling instead of noisy random confetti.
- for(let i=0;i<42;i++){ n=(Math.imul(n,1664525)+1013904223)>>>0; const a=n%12*4; n=(Math.imul(n,1664525)+1013904223)>>>0; const b=n%12*4; const w=2+(n>>>8)%3;
-   x.globalAlpha=.10+(n%4)*.035; x.fillStyle=accent; x.fillRect(a,b,w,w); }
- x.globalAlpha=.08; x.fillStyle="#ffffff"; x.fillRect(0,0,48,2); x.globalAlpha=.07; x.fillStyle="#000000"; x.fillRect(0,46,48,2); x.globalAlpha=1;
- const t=new THREE.CanvasTexture(c); t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestMipmapLinearFilter; t.colorSpace=THREE.SRGBColorSpace; return t;
+ const c=document.createElement("canvas"); c.width=c.height=32; const x=c.getContext("2d"); x.fillStyle=base; x.fillRect(0,0,32,32); let n=seed>>>0;
+ for(let i=0;i<110;i++){ n=(Math.imul(n,1664525)+1013904223)>>>0; const a=n%32; n=(Math.imul(n,1664525)+1013904223)>>>0; const b=n%32; x.globalAlpha=.2+(n%6)*.1; x.fillStyle=accent; x.fillRect(a,b,1+(n>>>8)%3,1+(n>>>12)%3); } x.globalAlpha=1;
+ const t=new THREE.CanvasTexture(c); t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestMipmapNearestFilter; t.colorSpace=THREE.SRGBColorSpace; return t;
 }
-const palettes={1:["#57994b","#b1d46a"],2:["#805331","#b17b49"],3:["#777f87","#c0c4c8"],4:["#d8c17e","#f4e2a6"],5:["#704728","#b17b43"],6:["#397a3c","#8ebc55"],7:["#3478c6","#a1d8ed"],8:["#85827c","#c5c0b5"],9:["#ef5b13","#ffd447"],10:["#303238","#101114"],11:["#a75c38","#e19b64"],12:["#8f8276","#d2c5b5"],13:["#c49a27","#ffe16a"],14:["#268e9a","#a3ffff"],15:["#30303b","#686879"]};
+const palettes={1:["#57994b","#b1d46a"],16:["#527b48","#9ab76a"],17:["#a99a42","#d5c66a"],18:["#25864a","#6acb68"],19:["#438b40","#9bcf62"],2:["#805331","#b17b49"],3:["#777f87","#c0c4c8"],4:["#d8c17e","#f4e2a6"],5:["#704728","#b17b43"],6:["#397a3c","#8ebc55"],7:["#3478c6","#a1d8ed"],8:["#85827c","#c5c0b5"],9:["#ef5b13","#ffd447"],10:["#303238","#101114"],11:["#a75c38","#e19b64"],12:["#8f8276","#d2c5b5"],13:["#c49a27","#ffe16a"],14:["#268e9a","#a3ffff"],15:["#30303b","#686879"]};
 const blockMaterials={};
 for(const [key,def] of Object.entries(BLOCK_DEFS)){const id=Number(key);if(!id)continue;blockMaterials[id]=new THREE.MeshLambertMaterial({map:makeBlockTexture(...palettes[id],id*173+41),transparent:!!def.transparent,opacity:id===7?.72:1,emissive:id===9?0x7b2400:0x000000,emissiveIntensity:id===9?.75:0});}
 
@@ -309,34 +296,94 @@ function showToast(msg) {
   showToast._t = setTimeout(() => el.toast.classList.add("hidden"), 1500);
 }
 
+function getBiome(x,z) {
+  const n=smoothNoise(x*0.0105,z*0.0105,seedNumber+1301);
+  const detail=smoothNoise(x*0.025,z*0.025,seedNumber+1302)*0.18;
+  const v=n+detail;
+  if(v<.19)return "taiga";
+  if(v<.37)return "coniferous";
+  if(v<.55)return "forest";
+  if(v<.72)return "plains";
+  if(v<.86)return "savannah";
+  return "jungle";
+}
+function biomeSurface(b){return ({taiga:16,coniferous:16,forest:19,plains:1,savannah:17,jungle:18})[b]||1;}
+function villageData(cellX,cellZ){
+ const r=noise2D(cellX,cellZ,seedNumber+2201);
+ if(r<.28)return null;
+ const x=cellX*96+Math.floor(noise2D(cellX,cellZ,seedNumber+2202)*38)-19;
+ const z=cellZ*96+Math.floor(noise2D(cellX,cellZ,seedNumber+2203)*38)-19;
+ const biome=getBiome(x,z);
+ if(!["plains","taiga","savannah"].includes(biome))return null;
+ return {x,z,biome};
+}
+function villageBlock(x,y,z){
+ const cx=Math.floor(x/96),cz=Math.floor(z/96);
+ for(let gx=cx-1;gx<=cx+1;gx++)for(let gz=cz-1;gz<=cz+1;gz++){
+  const v=villageData(gx,gz);if(!v)continue;
+  const ground=getColumnHeight(v.x,v.z,seedNumber);
+  // A compact central lane and three little houses around a shared well.
+  const dx=x-v.x,dz=z-v.z;
+  if(Math.abs(dx)<=1&&Math.abs(dz)<=13&&y===ground+1)return 8;
+  const houses=[[-7,-5],[7,-5],[0,9]];
+  for(let hi=0;hi<houses.length;hi++){
+   const [ox,oz]=houses[hi],hx=v.x+ox,hz=v.z+oz;
+   const lx=x-hx,lz=z-hz,base=getColumnHeight(hx,hz,seedNumber);
+   if(Math.abs(lx)>2||Math.abs(lz)>2)continue;
+   if(y===base+1)return hi===2?4:5;
+   if(y>=base+2&&y<=base+3&&(Math.abs(lx)===2||Math.abs(lz)===2)){
+    if(lx===0&&lz===-2&&y===base+2)return 0;
+    return hi===2?5:2;
+   }
+   if(y===base+4&&Math.abs(lx)+Math.abs(lz)<=4)return hi===2?4:5;
+  }
+  if(Math.abs(dx)<=1&&Math.abs(dz)<=1&&y===ground+1)return 3;
+ }
+ return 0;
+}
+function treeBlock(x,y,z,biome){
+ const cell=biome==="jungle"?7:biome==="forest"?9:11;
+ const gx=Math.floor(x/cell),gz=Math.floor(z/cell);
+ for(let ax=gx-1;ax<=gx+1;ax++)for(let az=gz-1;az<=gz+1;az++){
+  const tx=ax*cell+Math.floor(noise2D(ax,az,seedNumber+3301)*cell);
+  const tz=az*cell+Math.floor(noise2D(ax,az,seedNumber+3302)*cell);
+  if(Math.abs(tx-x)>4||Math.abs(tz-z)>4||noise2D(ax,az,seedNumber+3303)<(biome==="plains"?.82:biome==="savannah"?.76:.24))continue;
+  const h=getColumnHeight(tx,tz,seedNumber),tall=biome==="jungle"?8:biome==="taiga"||biome==="coniferous"?7:biome==="savannah"?5:6;
+  const dx=x-tx,dz=z-tz,dist=Math.max(Math.abs(dx),Math.abs(dz));
+  if(x===tx&&z===tz&&y>h&&y<=h+tall)return 5;
+  const top=h+tall;
+  if(y>=top-3&&y<=top+1){
+   const radius=biome==="jungle"?3:biome==="savannah"?2:biome==="taiga"||biome==="coniferous"?2:3;
+   const layer=top-y,allowed=biome==="taiga"||biome==="coniferous"?Math.max(0,radius-Math.floor(layer*.65)):radius-(layer===0?1:0);
+   if(dist<=allowed && !(dx===0&&dz===0&&y<=h+tall))return 6;
+  }
+ }
+ return 0;
+}
 function getProceduralBlock(x,y,z) {
  if(y<0||y>WORLD_MAX_Y)return 0;
- const h=getColumnHeight(x,z,seedNumber);
- // Surface, river beds and natural ponds.
+ const h=getColumnHeight(x,z,seedNumber),biome=getBiome(x,z);
+ const village=villageBlock(x,y,z);if(village)return village;
  if(y<=h){
-   if(y===h)return h<=WATER_LEVEL?4:1;
-   if(y>=h-2)return h<=WATER_LEVEL?4:2;
-   // Deep layers and deterministic ore veins.
-   if(y< h-3){
-     const cave=noise2D(x*1.7+y*5,z*1.7-y*3,seedNumber+220);
-     if(cave>.972)return 0;
-     if(y<4 && noise2D(Math.floor(x/2),Math.floor(z/2),seedNumber+455)>.925)return 9;
-     const vein=noise2D(Math.floor(x/3),Math.floor(y/2)*31+Math.floor(z/3),seedNumber+Math.floor(y/4)*97);
-     if(y<5 && vein>.965)return 14;
-     if(vein>.955)return y<8?13:(y<12?12:11);
-     if(vein>.925)return 10;
-     if(y<3 && noise2D(x+91,z-37,seedNumber+701)>.89)return 15;
-   }
-   return 3;
+  if(y===h)return h<=WATER_LEVEL?4:biomeSurface(biome);
+  if(y>=h-2)return h<=WATER_LEVEL?4:2;
+  if(y<h-3){
+   const cave=noise2D(x*1.7+y*5,z*1.7-y*3,seedNumber+220);
+   if(cave>.972)return 0;
+   if(y<4&&noise2D(Math.floor(x/2),Math.floor(z/2),seedNumber+455)>.925)return 9;
+   const vein=noise2D(Math.floor(x/3),Math.floor(y/2)*31+Math.floor(z/3),seedNumber+Math.floor(y/4)*97);
+   if(y<5&&vein>.965)return 14;
+   if(vein>.955)return y<8?13:(y<12?12:11);
+   if(vein>.925)return 10;
+   if(y<3&&noise2D(x+91,z-37,seedNumber+701)>.89)return 15;
+  }
+  return 3;
  }
  if(h<WATER_LEVEL&&y<=WATER_LEVEL)return 7;
- // Small surface lava basins in rare scorched patches.
- if(y===h+1 && h<5 && noise2D(Math.floor(x/5),Math.floor(z/5),seedNumber+808)>.982)return 9;
- const tree=noise2D(x*3,z*3,seedNumber+99)>.965 && (Math.abs(x)>2||Math.abs(z)>2);
- if(tree){if(y>=h+1&&y<=h+3)return 5;if(y===h+4&&Math.abs(x%3)<=1&&Math.abs(z%3)<=1)return 6;if(y===h+5&&x%3===0&&z%3===0)return 6;}
- // Underground lava pockets and occasional cave openings.
- if(y<4 && noise2D(Math.floor(x/2),Math.floor(z/2),seedNumber+455)>.91)return 9;
- if(y< h-3 && noise2D(x*1.7+y*5,z*1.7-y*3,seedNumber+220)>.965)return 0;
+ if(y===h+1&&h<5&&noise2D(Math.floor(x/5),Math.floor(z/5),seedNumber+808)>.982)return 9;
+ const tree=treeBlock(x,y,z,biome);if(tree)return tree;
+ if(y<4&&noise2D(Math.floor(x/2),Math.floor(z/2),seedNumber+455)>.91)return 9;
+ if(y<h-3&&noise2D(x*1.7+y*5,z*1.7-y*3,seedNumber+220)>.965)return 0;
  return 0;
 }
 function generateBaseWorld(seedNum,cx=0,cz=0){seedNumber=seedNum;baseBlocks=new Map();streamCenterX=Math.floor(cx);streamCenterZ=Math.floor(cz);
@@ -421,7 +468,7 @@ function getLookVector() {
   return new THREE.Vector3(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp).normalize();
 }
 
-function raycastVoxel(maxDist = 6.2) {
+function raycastVoxel(maxDist = 5.5) {
   const eye = new THREE.Vector3(activeWorld.player.x, activeWorld.player.y + 1.58, activeWorld.player.z);
   const dir = getLookVector();
   const step = 0.05;
@@ -442,12 +489,12 @@ function raycastVoxel(maxDist = 6.2) {
   return null;
 }
 
-const BLOCK_HARDNESS = {1:0.65,2:0.75,3:2.8,4:0.65,5:1.25,6:0.45,8:0.9,9:0.5,10:3.2,11:3.5,12:4.0,13:4.8,14:5.2,15:5.5};
+const BLOCK_HARDNESS = {16:0.65,17:0.65,18:0.65,19:0.65,1:0.65,2:0.75,3:2.8,4:0.65,5:1.25,6:0.45,8:0.9,9:0.5,10:3.2,11:3.5,12:4.0,13:4.8,14:5.2,15:5.5};
 let mining = { active:false, target:"", progress:0, lastTime:0 };
 function selectedTool(){const inv=activeWorld?.inventory||{};return ["crystal_pickaxe","iron_pickaxe","stone_pickaxe","wood_pickaxe"].find(k=>(inv[k]||0)>0)||"fist";}
 function miningRate(id){const tool=selectedTool();let mult=1;if(tool.endsWith("pickaxe")&&[3,10,11,12,13,14,15].includes(id))mult=tool.startsWith("crystal")?5:tool.startsWith("iron")?3.5:tool.startsWith("stone")?2.4:1.5;if(tool==="fist"&&[3,10,11,12,13,14,15].includes(id))mult=.42;return mult;}
 function stopMining(){mining.active=false;mining.progress=0;mining.target="";if(el.breakProgress)el.breakProgress.style.transform="scaleX(0)";rightArm.rotation.x=0;}
-function startMining(){if(!activeWorld||isPaused)return;const res=raycastVoxel();if(!res){showToast("Aim at a block to break it");return;}mining.active=true;mining.target=res.hit.join(",");mining.progress=0;mining.lastTime=performance.now();}
+function startMining(){if(!activeWorld||isPaused)return;const res=raycastVoxel();if(!res)return;mining.active=true;mining.target=res.hit.join(",");mining.progress=0;mining.lastTime=performance.now();}
 function updateMining(now){if(!mining.active||!activeWorld)return;const res=raycastVoxel();if(!res||res.hit.join(",")!==mining.target){stopMining();return;}const id=res.blockId;const hardness=BLOCK_HARDNESS[id]||1.2;const dt=Math.min(.06,(now-mining.lastTime)/1000);mining.lastTime=now;rightArm.rotation.x=-0.95+Math.sin(now*.035)*.22;mining.progress+=dt*miningRate(id)/hardness;const pct=Math.min(1,mining.progress);if(el.breakProgress)el.breakProgress.style.transform=`scaleX(${pct})`;if(pct>=1){const [x,y,z]=res.hit;setBlockAt(x,y,z,0);if(activeWorld.gameMode==="survival"){const drop=id===10?"coal":id===11?"copper_ore":id===12?"iron_ore":id===13?"gold_ore":id===14?"crystal_shard":id===15?"deepstone":String(id);activeWorld.inventory[drop]=(activeWorld.inventory[drop]||0)+1;if(BLOCK_DEFS[id]&&!BLOCK_DEFS[id].ore)activeWorld.inventory[id]=(activeWorld.inventory[id]||0)+1;}renderHotbar();renderInventory();scheduleSave();}stopMining();}
 function breakTargetedBlock(){startMining();}
 
@@ -494,10 +541,7 @@ function recipeForSelection(){const chosen=craftSelection.filter(Boolean);if(cho
 function renderCrafting(){if(!activeWorld)return;el.craftTitle.textContent=hasCraftingTable()?"Crafting Table · 3×3 recipes":"Pocket Crafting · 2×2";el.craftGrid.innerHTML="";const slotCount=hasCraftingTable()?9:4;el.craftGrid.style.gridTemplateColumns=hasCraftingTable()?"repeat(3,minmax(0,1fr))":"repeat(2,minmax(0,1fr))";for(let i=0;i<slotCount;i++){const b=document.createElement("button");b.className="craft-slot";b.type="button";const v=craftSelection[i];b.innerHTML=v?`${itemLabel(v)}<small>Tap to clear</small>`:"+ Add item";b.addEventListener("click",()=>{const choices=["5","plank","stick","3","iron_ore","crystal_shard"];const available=choices.filter(k=>(activeWorld.inventory[k]||0)>0);if(!available.length){showToast("You need ingredients first");return;}const cur=craftSelection[i];craftSelection[i]=cur?available[(available.indexOf(cur)+1)%available.length]:available[0];renderCrafting();});el.craftGrid.appendChild(b);}const recipe=recipeForSelection();el.craftResult.textContent=recipe?`${recipe.out.qty} × ${itemLabel(recipe.out.item)}`:"No matching recipe";el.btnCraftResult.disabled=!recipe;el.craftRecipes.innerHTML="";CRAFT_RECIPES.filter(r=>!r.station||hasCraftingTable()).forEach(r=>{const b=document.createElement("button");b.type="button";b.textContent=`${r.name} — ${Object.entries(r.needs).map(([k,n])=>`${n} ${itemLabel(k)}`).join(" + ")}`;b.addEventListener("click",()=>{const keys=Object.keys(r.needs);craftSelection.fill(null);let i=0;keys.forEach(k=>{for(let n=0;n<r.needs[k]&&i<9;n++)craftSelection[i++]=k;});renderCrafting();});el.craftRecipes.appendChild(b);});}
 function itemLabel(k){return BLOCK_DEFS[Number(k)]?.name||({plank:"Plank",stick:"Stick",crafting_table:"Crafting Table",wood_pickaxe:"Wood Pickaxe",stone_pickaxe:"Stone Pickaxe",iron_pickaxe:"Iron Pickaxe",crystal_pickaxe:"Crystal Pickaxe",coal:"Coal",copper_ore:"Copper Ore",iron_ore:"Iron Ore",gold_ore:"Gold Ore",crystal_shard:"Crystal Shard",deepstone:"Deepstone"}[k]||String(k));}
 function craftSelected(){const r=recipeForSelection();if(!r)return;for(const [k,n] of Object.entries(r.needs)){activeWorld.inventory[k]-=n;if(activeWorld.inventory[k]<=0)delete activeWorld.inventory[k];}activeWorld.inventory[r.out.item]=(activeWorld.inventory[r.out.item]||0)+r.out.qty;craftSelection.fill(null);renderCrafting();renderInventory();renderHotbar();scheduleSave();showToast(`Crafted ${itemLabel(r.out.item)}`);}
-function applySkin(skin){if(!skin)return;skin={...DEFAULT_SKIN,...skin};skinMat.color.set(skin.tone);tunicMat.color.set(skin.shirt);trouserMat.color.set(skin.trousers);hairMat.color.set(skin.hair);
-  const style=skin.style||"boy"; torsoMesh.scale.set(style==="girl"?.94:1,1,style==="girl"?1.08:1); torsoMesh.position.y=style==="girl"?1.04:1.02; girlTunicHem.visible = style === "girl";
-  const chosen=hairGroups[skin.hairstyle]||hairGroups.short; Object.values(hairGroups).forEach(g=>g.visible=g===chosen);
-}
+function applySkin(skin){if(!skin)return;skinMat.color.set(skin.tone||"#d9a879");tunicMat.color.set(skin.shirt||"#2e7890");trouserMat.color.set(skin.trousers||"#35466f");hairMat.color.set(skin.hair||"#49301f");}
 let activeEmote="";let emoteTimer=0;
 function playEmote(name){if(!activeWorld)return;activeEmote=name;emoteTimer=2.4;el.emotePanel.classList.add("hidden");showToast(`Emote: ${name}`);}
 
@@ -523,14 +567,8 @@ function renderHotbar() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `slot-btn${activeWorld.selectedSlot === idx ? " active" : ""}`;
-    const count = activeWorld.gameMode === "creative" ? 99 : (activeWorld.inventory[blockId] || 0);
-    if (count > 0) {
-      const countText = activeWorld.gameMode === "creative" ? "∞" : String(count);
-      btn.innerHTML = `<span class="swatch" style="background:#${def.color.toString(16).padStart(6, "0")}"></span><span>${def.name.slice(0, 4)}</span><span class="slot-count">${countText}</span>`;
-    } else {
-      btn.innerHTML = `<span class="slot-empty"></span>`;
-      btn.setAttribute("aria-label", `Empty slot ${idx + 1}`);
-    }
+    const countText = activeWorld.gameMode === "creative" ? "∞" : String(activeWorld.inventory[blockId] || 0);
+    btn.innerHTML = `<span class="swatch" style="background:#${def.color.toString(16).padStart(6, "0")}"></span><span>${def.name.slice(0, 4)}</span><span class="slot-count">${countText}</span>`;
     btn.addEventListener("click", () => {
       activeWorld.selectedSlot = idx;
       renderHotbar();
@@ -544,7 +582,6 @@ function renderInventory() {
   if (!activeWorld) return;
   el.inventoryGrid.innerHTML = "";
   HOTBAR_BLOCKS.forEach((blockId, idx) => {
-    if (activeWorld.gameMode === "survival" && !(activeWorld.inventory[blockId] > 0)) return;
     const def = BLOCK_DEFS[blockId];
     const item = document.createElement("button");
     item.type = "button";
@@ -576,13 +613,10 @@ function updateHUD() {
   const isSurvival = activeWorld.gameMode === "survival";
   el.survivalBars.classList.toggle("hidden", !isSurvival);
   el.btnFly.classList.toggle("hidden", isSurvival);
-  const heartIcons = Array.from({length:10}, (_,i) => {
-    const points = activeWorld.health - i * 2;
-    return points >= 2 ? '<span class="heart-full">♥</span>' : points === 1 ? '<span class="heart-half">♥</span>' : '<span class="heart-empty">♥</span>';
-  }).join("");
-  const foodIcons = Array.from({length:10}, (_,i) => activeWorld.hunger >= (i+1)*2 ? '<span class="food-full">🍗</span>' : activeWorld.hunger > i*2 ? '<span class="food-half">🍗</span>' : '<span class="food-empty">🍗</span>').join("");
-  if (el.hpFill) { el.hpFill.innerHTML = heartIcons; el.hpFill.setAttribute("aria-label", `${activeWorld.health} of 20 health`); }
-  if (el.hungerFill) { el.hungerFill.innerHTML = foodIcons; el.hungerFill.setAttribute("aria-label", `${activeWorld.hunger} of 20 hunger`); }
+  el.hpFill.style.width = `${(activeWorld.health / 20) * 100}%`;
+  el.hpText.textContent = String(Math.round(activeWorld.health));
+  el.hungerFill.style.width = `${(activeWorld.hunger / 20) * 100}%`;
+  el.hungerText.textContent = String(Math.round(activeWorld.hunger));
   el.btnCamera.textContent = `Cam: ${CAMERA_MODES[cameraModeIndex]}`;
 }
 
@@ -669,11 +703,9 @@ function loadWorld(worldRecord) {
   activeWorld = structuredClone(worldRecord);
   seedNumber = hashSeed(activeWorld.seed);
   velocity.set(0, 0, 0);
-  fallStartY = null;
-  onGround = false;
   isFlying = false;
   activeWorld.inventory = activeWorld.gameMode === "creative" ? { ...makeDefaultInventory("creative"), ...(activeWorld.inventory || {}) } : { ...(activeWorld.inventory || {}) };
-  activeWorld.skin = { ...(activeWorld.skin || DEFAULT_SKIN), ...readSavedSkin() };
+  activeWorld.skin = activeWorld.skin || JSON.parse(localStorage.getItem("voxelCraftSkin")||"null") || {tone:"#d9a879",shirt:"#2e7890",trousers:"#35466f",hair:"#49301f"};
   applySkin(activeWorld.skin);
   isPaused = false; el.pauseMenu.classList.add("hidden");
   generateBaseWorld(seedNumber, Math.floor(activeWorld.player.x), Math.floor(activeWorld.player.z));
@@ -700,20 +732,15 @@ async function exitToWorldMenu() {
   await refreshWorldList();
 }
 
-function populateSkinEditor(){const s=activeWorld?.skin||readSavedSkin();el.skinTone.value=s.tone||DEFAULT_SKIN.tone;el.skinShirt.value=s.shirt||DEFAULT_SKIN.shirt;el.skinTrousers.value=s.trousers||DEFAULT_SKIN.trousers;el.skinHair.value=s.hair||DEFAULT_SKIN.hair;el.skinStyle.value=s.style||"boy";el.hairStyle.value=s.hairstyle||"short";}
-el.btnSkinMenu.addEventListener("click",()=>{populateSkinEditor();el.skinModal.classList.remove("hidden");});
+el.btnSkinMenu.addEventListener("click",()=>{el.skinModal.classList.remove("hidden");const s=activeWorld?.skin||{tone:"#d9a879",shirt:"#2e7890",trousers:"#35466f",hair:"#49301f"};el.skinTone.value=s.tone;el.skinShirt.value=s.shirt;el.skinTrousers.value=s.trousers;el.skinHair.value=s.hair;});
 el.btnCloseSkin.addEventListener("click",()=>el.skinModal.classList.add("hidden"));
-el.btnSaveSkin.addEventListener("click",async()=>{const s={tone:el.skinTone.value,shirt:el.skinShirt.value,trousers:el.skinTrousers.value,hair:el.skinHair.value,style:el.skinStyle.value,hairstyle:el.hairStyle.value};
-  try{localStorage.setItem("voxelCraftSkin",JSON.stringify(s));if(activeWorld){activeWorld.skin=s;await saveActiveWorldNow(false);}applySkin(s);el.skinModal.classList.add("hidden");showToast("Skin saved");}
-  catch(err){showToast("Could not save skin on this device");console.error(err);}});
+el.btnSaveSkin.addEventListener("click",()=>{const s={tone:el.skinTone.value,shirt:el.skinShirt.value,trousers:el.skinTrousers.value,hair:el.skinHair.value};if(activeWorld){activeWorld.skin=s;scheduleSave();}localStorage.setItem("voxelCraftSkin",JSON.stringify(s));applySkin(s);el.skinModal.classList.add("hidden");showToast("Skin saved");});
 el.btnCraft.addEventListener("click",()=>{if(!activeWorld)return;craftSelection.fill(null);renderCrafting();el.craftingModal.classList.remove("hidden");});
 el.btnCloseCraft.addEventListener("click",()=>el.craftingModal.classList.add("hidden"));
 el.btnCraftResult.addEventListener("click",craftSelected);
 el.btnEmotes.addEventListener("click",()=>el.emotePanel.classList.toggle("hidden"));
 el.emotePanel.querySelectorAll("[data-emote]").forEach(b=>b.addEventListener("click",()=>playEmote(b.dataset.emote)));
-el.btnBreak.addEventListener("pointerdown",e=>{e.preventDefault();try{el.btnBreak.setPointerCapture(e.pointerId);}catch{}startMining();});
-for(const ev of ["pointerup","pointercancel","lostpointercapture"])el.btnBreak.addEventListener(ev,stopMining);
-el.btnBreak.addEventListener("contextmenu",e=>e.preventDefault());
+el.btnBreak.addEventListener("click",e=>{e.preventDefault();if(mining.active){stopMining();return;}startMining();});
 
 el.createWorldBtn.addEventListener("click", async () => {
   const world = createWorldRecord(
@@ -1009,27 +1036,11 @@ velocity.y -= 18 * dt;
 }
 const ny = p.y + velocity.y * dt;
 if (collidesAt(p.x, ny, p.z)) {
-  if (velocity.y < 0) {
-    const impactHeight = fallStartY == null ? 0 : Math.max(0, fallStartY - p.y);
-    onGround = true;
-    if (!isFlying && activeWorld.gameMode === "survival" && impactHeight >= 3) {
-      const halfHearts = 1 + Math.floor((impactHeight - 3) / 2);
-      activeWorld.health = Math.max(0, activeWorld.health - halfHearts);
-      showToast(`Fall damage: ${halfHearts / 2} heart${halfHearts === 2 ? "" : "s"}`);
-      if (activeWorld.health <= 0) {
-        activeWorld.health = 20; activeWorld.hunger = Math.max(6, activeWorld.hunger);
-        p.x = streamCenterX + .5; p.z = streamCenterZ + .5;
-        p.y = getColumnHeight(streamCenterX, streamCenterZ, seedNumber) + 2.5;
-        showToast("You respawned");
-      }
-    }
-    fallStartY = null;
-  }
-  velocity.y = 0;
+if (velocity.y < 0) onGround = true;
+velocity.y = 0;
 } else {
-  if (velocity.y < 0 && fallStartY == null) fallStartY = p.y;
-  p.y = ny;
-  onGround = false;
+p.y = ny;
+onGround = false;
 }
 if (p.y < -4) {
 p.x = streamCenterX + 0.5;
@@ -1044,6 +1055,6 @@ updateCamera();
 updateHUD();
 renderer.render(scene, camera);
 }
-applySkin(readSavedSkin());
+const savedSkin=JSON.parse(localStorage.getItem("voxelCraftSkin")||"null");if(savedSkin)applySkin(savedSkin);
 refreshWorldList();
 requestAnimationFrame(animate);
