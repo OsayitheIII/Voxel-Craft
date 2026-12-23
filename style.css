@@ -18,3 +18,13 @@
 /* The reference artwork's baked-in lower-right tagline is intentionally covered. */
 #menu-screen:after{content:"";position:fixed;right:0;bottom:0;width:25vw;height:11vh;z-index:0;background:linear-gradient(135deg,rgba(21,37,38,.05),rgba(14,25,29,.72));pointer-events:none}
 #menu-screen .menu-panel{z-index:1}
+
+/* Restored compact survival HUD and top-mounted emotes */
+.survival-bars{top:64px;width:auto;min-width:190px;max-width:calc(100vw - 24px);padding:6px 9px;gap:4px;background:rgba(10,20,19,.68);border:1px solid #b6c69a}
+.heart-row,.food-row{display:flex;justify-content:center;gap:3px;white-space:nowrap}
+.heart-icon,.food-icon{font-size:18px;line-height:20px;filter:drop-shadow(1px 2px 1px #000);width:17px;text-align:center}
+.heart-icon.empty{opacity:.28;filter:grayscale(1)}.food-icon.empty{opacity:.28;filter:grayscale(1)}
+.emote-dock{position:absolute;top:max(54px,calc(env(safe-area-inset-top) + 48px));right:max(12px,env(safe-area-inset-right));z-index:8;pointer-events:auto}
+.emote-panel{position:absolute;top:40px;right:0;bottom:auto;min-width:120px;z-index:9}
+.skin-panel select{max-width:170px;padding:8px}.skin-panel label{font-size:13px}
+@media(max-width:650px){.survival-bars{top:61px;left:50%;transform:translateX(-50%);padding:4px 7px}.heart-icon,.food-icon{font-size:16px;width:15px}.emote-dock{top:max(54px,calc(env(safe-area-inset-top) + 45px));right:9px}.emote-panel{bottom:auto;top:38px}}
