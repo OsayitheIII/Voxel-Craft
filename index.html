@@ -2,7 +2,159 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Voxel Craft</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+    }
+  }
+</script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="menu-screen" class="overlay-screen">
+    <div class="menu-panel">
+      <h1 class="game-title">VOXEL CRAFT</h1>
+      <p class="subtitle">A world built block by block.</p>
+      <div class="menu-tools"><button id="btn-skin-menu" class="btn" type="button">Customise Skin</button><button id="btn-shop-menu" class="btn" type="button" disabled title="Coming after the core game">Shop · Coming Soon</button></div>
+
+      <div id="create-world-box" class="create-box">
+        <input id="world-name-input" type="text" maxlength="32" placeholder="World name (e.g. Oak Valley)" />
+        <div class="create-row">
+          <select id="world-mode-select" aria-label="Game mode">
+            <option value="survival">Survival</option>
+            <option value="creative">Creative</option>
+          </select>
+          <input id="world-seed-input" type="text" maxlength="20" placeholder="Seed (optional)" />
+        </div>
+        <button id="create-world-btn" class="btn btn-primary" type="button">Create World</button>
+      </div>
+
+      <div class="world-list-header">
+        <span>Saved Worlds</span>
+        <span id="world-count">0</span>
+      </div>
+      <div id="world-list" class="world-list"></div>
+
+      <div id="rename-modal" class="inline-modal hidden">
+        <input id="rename-input" type="text" maxlength="32" placeholder="New world name" />
+        <div class="modal-actions">
+          <button id="rename-confirm-btn" class="btn btn-primary" type="button">Save Name</button>
+          <button id="rename-cancel-btn" class="btn" type="button">Cancel</button>
+        </div>
+      </div>
+
+      <div id="delete-modal" class="inline-modal hidden">
+        <p id="delete-prompt">Delete this world permanently?</p>
+        <div class="modal-actions">
+          <button id="delete-confirm-btn" class="btn btn-danger" type="button">Delete</button>
+          <button id="delete-cancel-btn" class="btn" type="button">Cancel</button>
+        </div>
+      </div>
+
+      <p id="menu-status" class="status-text"></p>
+    </div>
+  </div>
+
+  <div id="hud" class="hud hidden">
+    <div id="crosshair">+</div>
+
+    <div class="top-bar">
+      <div class="status-cluster">
+        <span id="hud-world-name" class="pill">World</span>
+        <span id="hud-mode" class="pill">Survival</span>
+        <span id="hud-time" class="pill">Day 1 · 08:00</span>
+      </div>
+      <div class="top-actions">
+        <button id="btn-camera" class="hud-btn" type="button">Cam: 1st</button>
+        <button id="btn-save" class="hud-btn" type="button">Save</button>
+        <button id="btn-worlds" class="hud-btn" type="button">Pause</button>
+        <button id="btn-pause" class="hud-btn" type="button">Menu</button>
+      </div>
+    </div>
+
+    <div id="survival-bars" class="survival-bars" aria-label="Health and hunger">
+      <div class="heart-row" id="heart-row" aria-label="10 hearts"></div>
+      <div class="food-row" id="food-row" aria-label="10 hunger points"></div>
+    </div>
+
+    <div id="look-zone" class="look-zone"></div>
+
+    <div id="joystick-zone" class="joystick-zone">
+      <div id="joystick-base" class="joystick-base">
+        <div id="joystick-stick" class="joystick-stick"></div>
+      </div>
+    </div>
+
+    <div class="action-buttons">
+      <button id="btn-break" class="touch-btn break-btn" type="button" aria-label="Hold to punch and break block"><span class="break-symbol">✊</span><span class="break-label">HOLD</span><span id="break-progress" class="break-progress"></span></button>
+      <button id="btn-place" class="touch-btn" type="button">Place</button>
+      <button id="btn-jump" class="touch-btn" type="button">Jump</button>
+      <button id="btn-fly" class="touch-btn hidden" type="button">Fly</button>
+    </div>
+
+    <div class="bottom-bar">
+      <div id="hotbar" class="hotbar"></div>
+      <button id="btn-inventory" class="hud-btn inv-btn" type="button">Inv</button><button id="btn-craft" class="hud-btn" type="button">Craft</button>
+    </div>
+
+    <div id="inventory-modal" class="inventory-modal hidden">
+      <div class="inventory-card">
+        <div class="inventory-header">
+          <span>Inventory</span>
+          <button id="btn-close-inv" class="hud-btn" type="button">Close</button>
+        </div>
+        <div id="inventory-grid" class="inventory-grid"></div>
+      </div>
+    </div>
+
+    <div id="crafting-modal" class="inventory-modal hidden">
+      <div class="inventory-card craft-card">
+        <div class="inventory-header"><span id="craft-title">Crafting</span><button id="btn-close-craft" class="hud-btn" type="button">Close</button></div>
+        <p class="craft-hint">Choose ingredients in the 2 × 2 grid. Crafting table recipes unlock tools.</p>
+        <div id="craft-grid" class="craft-grid"></div>
+        <div class="craft-result-row"><span>Result</span><strong id="craft-result">Nothing yet</strong><button id="btn-craft-result" class="btn btn-primary" type="button" disabled>Craft</button></div>
+        <div id="craft-recipes" class="craft-recipes"></div>
+      </div>
+    </div>
+    <div class="emote-dock"><button id="btn-emotes" class="hud-btn" type="button">Emotes</button><div id="emote-panel" class="emote-panel hidden"><button data-emote="wave">👋 Wave</button><button data-emote="cheer">🙌 Cheer</button><button data-emote="dance">🕺 Dance</button><button data-emote="sit">🪑 Sit</button></div></div>
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <div id="skin-modal" class="overlay-screen hidden">
+    <div class="menu-panel skin-panel"><h2 class="pause-title">CUSTOMISE SKIN</h2><p class="subtitle">Give your voxel explorer a look of their own.</p>
+      <label>Skin tone <input id="skin-tone" type="color" value="#d9a879"></label>
+      <label>Shirt <input id="skin-shirt" type="color" value="#2e7890"></label>
+      <label>Trousers <input id="skin-trousers" type="color" value="#35466f"></label>
+      <label>Hair colour <input id="skin-hair" type="color" value="#49301f"></label>
+      <label>Character <select id="skin-gender"><option value="boy">Boy</option><option value="girl">Girl</option></select></label>
+      <label>Hairstyle <select id="skin-hairstyle"><option value="short">Short</option><option value="fringe">Fringe</option><option value="long">Long</option><option value="ponytail">Ponytail</option><option value="spiky">Spiky</option></select></label>
+      <div class="modal-actions"><button id="btn-save-skin" class="btn btn-primary" type="button">Save Skin</button><button id="btn-close-skin" class="btn" type="button">Back</button></div>
+    </div>
+  </div>
+
+  <div id="pause-menu" class="overlay-screen hidden">
+    <div class="menu-panel pause-panel">
+      <div class="pause-kicker">GAME PAUSED</div><h2 class="pause-title">Take a breather.</h2>
+      <p class="subtitle">Your world is safe while you're away.</p>
+      <button id="btn-resume" class="btn btn-primary pause-main-btn" type="button">Resume Game</button>
+      <button id="btn-pause-save" class="btn pause-option" type="button">Save World</button>
+      <button id="btn-pause-menu" class="btn pause-option" type="button">Save &amp; Main Menu</button>
+    </div>
+  </div>
+  <script type="module" src="script.js"></script>
+</body>
+</html>
+" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Voxel Craft</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
