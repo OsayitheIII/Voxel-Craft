@@ -548,12 +548,12 @@ function raycastVoxel(maxDist = 5.5) {
   return null;
 }
 
-const BLOCK_HARDNESS = {16:0.65,17:0.65,18:0.65,19:0.65,1:0.65,2:0.75,3:2.8,4:0.65,5:1.25,6:0.45,8:0.9,9:0.5,10:3.2,11:3.5,12:4.0,13:4.8,14:5.2,15:5.5};
+const BLOCK_HARDNESS = {16:0.7,17:0.7,18:0.7,19:0.7,1:0.7,2:0.6,3:7.5,4:0.5,5:2.0,6:0.45,8:0.6,9:0.5,10:3.2,11:3.5,12:4.0,13:4.8,14:5.2,15:5.5};
 let mining = { active:false, target:"", progress:0, lastTime:0 };
 function selectedTool(){const inv=activeWorld?.inventory||{};return ["crystal_pickaxe","iron_pickaxe","stone_pickaxe","wood_pickaxe"].find(k=>(inv[k]||0)>0)||"fist";}
-function miningRate(id){const tool=selectedTool();let mult=1;if(tool.endsWith("pickaxe")&&[3,10,11,12,13,14,15].includes(id))mult=tool.startsWith("crystal")?5:tool.startsWith("iron")?3.5:tool.startsWith("stone")?2.4:1.5;if(tool==="fist"&&[3,10,11,12,13,14,15].includes(id))mult=.42;return mult;}
+function miningRate(id){const tool=selectedTool();let mult=1;if(tool.endsWith("pickaxe")&&[3,10,11,12,13,14,15].includes(id))mult=tool.startsWith("crystal")?5:tool.startsWith("iron")?3.5:tool.startsWith("stone")?2.4:1.5;if(tool==="fist"&&[10,11,12,13,14,15].includes(id))mult=.42;return mult;}
 function stopMining(){mining.active=false;mining.progress=0;mining.target="";if(el.breakProgress)el.breakProgress.style.transform="scaleX(0)";rightArm.rotation.x=0;}
-function startMining(){if(!activeWorld||isPaused)return;const res=raycastVoxel();if(!res)return;mining.active=true;mining.target=res.hit.join(",");mining.progress=0;mining.lastTime=performance.now();}
+function startMining(){if(!activeWorld||isPaused)return;const res=raycastVoxel();if(!res)return;const target=res.hit.join(",");if(mining.active&&mining.target===target)return;mining.active=true;mining.target=target;mining.progress=0;mining.lastTime=performance.now();}
 function updateMining(now){if(!mining.active||!activeWorld)return;const res=raycastVoxel();if(!res||res.hit.join(",")!==mining.target){stopMining();return;}const id=res.blockId;const hardness=BLOCK_HARDNESS[id]||1.2;const dt=Math.min(.06,(now-mining.lastTime)/1000);mining.lastTime=now;rightArm.rotation.x=-0.95+Math.sin(now*.035)*.22;mining.progress+=dt*miningRate(id)/hardness;const pct=Math.min(1,mining.progress);if(el.breakProgress)el.breakProgress.style.transform=`scaleX(${pct})`;if(pct>=1){const [x,y,z]=res.hit;setBlockAt(x,y,z,0);if(activeWorld.gameMode==="survival"){const drop=id===10?"coal":id===11?"copper_ore":id===12?"iron_ore":id===13?"gold_ore":id===14?"crystal_shard":id===15?"deepstone":String(id);activeWorld.inventory[drop]=(activeWorld.inventory[drop]||0)+1;if(BLOCK_DEFS[id]&&!BLOCK_DEFS[id].ore)activeWorld.inventory[id]=(activeWorld.inventory[id]||0)+1;}renderHotbar();renderInventory();scheduleSave();}stopMining();}
 function breakTargetedBlock(){startMining();}
 
@@ -607,7 +607,7 @@ function applySkin(skin){if(!skin)return;skinMat.color.set(skin.tone||"#d9a879")
 let activeEmote="";let emoteTimer=0;
 function playEmote(name){if(!activeWorld)return;activeEmote=name;emoteTimer=2.4;el.emotePanel.classList.add("hidden");showToast(`Emote: ${name}`);}
 
-function pauseGame(){if(!activeWorld||isPaused)return;isPaused=true;keys.clear();moveVec.x=moveVec.y=0;if(document.pointerLockElement)document.exitPointerLock();el.pauseMenu.classList.remove("hidden");}
+function pauseGame(){if(!activeWorld||isPaused)return;stopMining();isPaused=true;keys.clear();moveVec.x=moveVec.y=0;if(document.pointerLockElement)document.exitPointerLock();el.pauseMenu.classList.remove("hidden");}
 function resumeGame(){isPaused=false;el.pauseMenu.classList.add("hidden");}
 async function returnToMainMenu(){el.pauseMenu.classList.add("hidden");isPaused=false;await exitToWorldMenu();}
 function updateBlockPhysics(dt){physicsAccumulator+=dt;if(physicsAccumulator<.42)return;physicsAccumulator=0;const p=activeWorld.player,cx=Math.floor(p.x),cz=Math.floor(p.z);let changed=false;
@@ -629,8 +629,15 @@ function renderHotbar() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = `slot-btn${activeWorld.selectedSlot === idx ? " active" : ""}`;
-    const countText = activeWorld.gameMode === "creative" ? "∞" : String(activeWorld.inventory[blockId] || 0);
-    btn.innerHTML = `<span class="swatch" style="background:#${def.color.toString(16).padStart(6, "0")}"></span><span>${def.name.slice(0, 4)}</span><span class="slot-count">${countText}</span>`;
+    const count = activeWorld.inventory[blockId] || 0;
+    const hasItem = activeWorld.gameMode === "creative" || count > 0;
+    if (!hasItem) {
+      btn.classList.add("empty");
+      btn.innerHTML = '<span class="slot-empty"></span>';
+    } else {
+      const countText = activeWorld.gameMode === "creative" ? "∞" : String(count);
+      btn.innerHTML = `<span class="swatch" style="background:#${def.color.toString(16).padStart(6, "0")}"></span><span>${def.name.slice(0, 4)}</span><span class="slot-count">${countText}</span>`;
+    }
     btn.addEventListener("click", () => {
       activeWorld.selectedSlot = idx;
       renderHotbar();
@@ -661,6 +668,40 @@ function renderInventory() {
   for(const key of ["plank","stick","crafting_table","wood_pickaxe","stone_pickaxe","iron_pickaxe","crystal_pickaxe","coal","copper_ore","iron_ore","gold_ore","crystal_shard","deepstone"]){const qty=activeWorld.inventory[key]||0;if(!qty)continue;const item=document.createElement("div");item.className="inv-item";item.innerHTML=`<strong>${itemLabel(key)}</strong><span>Qty: ${qty}</span>`;el.inventoryGrid.appendChild(item);}
 }
 
+function positionSurvivalBars() {
+  if (!el.survivalBars || !el.hotbar || !el.hotbar.parentElement) return;
+  const parent = el.hotbar.parentElement;
+  if (el.survivalBars.parentElement !== parent || el.survivalBars.nextElementSibling !== el.hotbar) {
+    parent.insertBefore(el.survivalBars, el.hotbar);
+  }
+  Object.assign(el.survivalBars.style, {
+    position: "relative",
+    inset: "auto",
+    display: "flex",
+    flexDirection: "row",
+    flexWrap: "nowrap",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "14px",
+    width: "100%",
+    margin: "0 auto 7px",
+    padding: "0",
+    zIndex: "20"
+  });
+  for (const row of [el.heartRow, el.foodRow]) {
+    if (!row) continue;
+    Object.assign(row.style, {
+      display: "flex",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: "2px",
+      margin: "0",
+      whiteSpace: "nowrap"
+    });
+  }
+}
+
 function updateHUD() {
   if (!activeWorld) return;
   el.hudWorldName.textContent = activeWorld.name;
@@ -673,6 +714,7 @@ function updateHUD() {
   el.hudTime.textContent = `Day ${day} · ${hh}:${mm}`;
 
   const isSurvival = activeWorld.gameMode === "survival";
+  positionSurvivalBars();
   el.survivalBars.classList.toggle("hidden", !isSurvival);
   el.btnFly.classList.toggle("hidden", isSurvival);
   const hearts=Math.max(0,Math.min(20,Math.round(activeWorld.health)));
@@ -784,6 +826,7 @@ function loadWorld(worldRecord) {
 }
 
 async function exitToWorldMenu() {
+  stopMining();
   await saveActiveWorldNow(false);
   clearInterval(autoSaveInterval);
   if (document.pointerLockElement === el.canvas) {
@@ -804,7 +847,7 @@ el.btnCloseCraft.addEventListener("click",()=>el.craftingModal.classList.add("hi
 el.btnCraftResult.addEventListener("click",craftSelected);
 el.btnEmotes.addEventListener("click",()=>el.emotePanel.classList.toggle("hidden"));
 el.emotePanel.querySelectorAll("[data-emote]").forEach(b=>b.addEventListener("click",()=>playEmote(b.dataset.emote)));
-el.btnBreak.addEventListener("click",e=>{e.preventDefault();if(mining.active){stopMining();return;}startMining();});
+el.btnBreak.addEventListener("click",e=>{e.preventDefault();startMining();});
 
 el.createWorldBtn.addEventListener("click", async () => {
   try {
@@ -981,7 +1024,7 @@ el.canvas.addEventListener("mousedown", (e) => {
   if (e.button === 2) placeSelectedBlock();
 });
 el.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-window.addEventListener("mouseup",e=>{if(e.button===0)stopMining();});
+// Mining continues after the initial press and stops when the targeted block breaks or the target changes.
 
 window.addEventListener("mousemove", (e) => {
   if (!activeWorld || document.pointerLockElement !== el.canvas) return;
