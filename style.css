@@ -31,3 +31,212 @@
 
 /* Reliable mobile interaction: inputs remain focusable and touch controls receive taps. */
 #menu-screen,#skin-modal,#pause-menu{pointer-events:auto}#menu-screen .menu-panel,#skin-modal .menu-panel,#pause-menu .menu-panel{position:relative;z-index:2;pointer-events:auto}#menu-screen input,#menu-screen select,#skin-modal input,#skin-modal select{position:relative;z-index:3;pointer-events:auto;touch-action:manipulation;user-select:text;-webkit-user-select:text}#menu-screen button,#skin-modal button,#pause-menu button{position:relative;z-index:3;pointer-events:auto}.hud .top-bar,.hud .bottom-bar,.hud .action-buttons,.hud .emote-dock{pointer-events:none}.hud .top-bar button,.hud .bottom-bar button,.hud .action-buttons button,.hud .emote-dock button{pointer-events:auto}
+
+
+/* ===== VOXEL CRAFT: Minecraft-inspired Bedrock UI refresh ===== */
+:root{
+  --mc-panel:#c6c6c6;
+  --mc-panel-light:#eeeeee;
+  --mc-panel-dark:#555555;
+  --mc-slot:#373737;
+  --mc-slot-edge:#8b8b8b;
+  --mc-text:#ffffff;
+  --mc-shadow:#242424;
+}
+button,.btn,.hud-btn,.touch-btn,.slot-btn,.inv-item,.craft-slot,.craft-recipes button{
+  border-radius:0!important;
+  text-shadow:1px 1px 0 #333;
+}
+.btn{
+  border:2px solid #171717;
+  outline:2px solid #777;
+  background:linear-gradient(#777,#555 48%,#414141 50%,#555);
+  color:#fff;
+  box-shadow:inset 2px 2px #aaa,inset -2px -2px #292929,0 3px 0 #171717;
+  font-weight:900;
+}
+.btn-primary{
+  background:linear-gradient(#8ebd58,#5e9237 48%,#4c792c 50%,#6c9c42);
+  color:#fff;
+  border-color:#1c3513;
+  box-shadow:inset 2px 2px #c1e18e,inset -2px -2px #345522,0 3px 0 #1a2e12;
+}
+.btn-danger{background:linear-gradient(#b95b50,#7c332d);border-color:#431a17}
+input,select{
+  border:2px solid #222!important;
+  border-radius:0!important;
+  background:#333!important;
+  color:#fff!important;
+  box-shadow:inset 2px 2px #171717,inset -2px -2px #666;
+}
+input:focus,select:focus{border-color:#e5d36c!important;outline:1px solid #fff}
+#world-count{border-radius:0;background:#444;border:1px solid #aaa}
+.world-card,.inline-modal,.create-box{
+  border-radius:0;
+  border:2px solid #777;
+  background:rgba(38,38,38,.94);
+  box-shadow:inset 2px 2px #aaa,inset -2px -2px #222;
+}
+.world-card{padding:12px}
+.menu-panel:before{border:1px solid rgba(255,255,255,.12)}
+/* Keep the existing title screen background, art, and composition unchanged. */
+#menu-screen{background-image:linear-gradient(90deg,rgba(5,13,17,.40),rgba(5,13,17,.16)),linear-gradient(0deg,rgba(5,12,14,.48),rgba(5,12,14,.08)),url("voxel-title-screen.png")}
+
+/* In-game top HUD */
+.pill,.hud-btn{
+  border:2px solid #171717;
+  border-radius:0;
+  background:linear-gradient(#555,#333);
+  color:#fff;
+  box-shadow:inset 2px 2px #888,inset -2px -2px #191919,0 2px 0 #111;
+  backdrop-filter:none;
+  text-shadow:1px 1px #111;
+}
+.top-bar{align-items:flex-start}
+.status-cluster{gap:4px}
+.survival-bars{
+  border:2px solid #171717;
+  border-radius:0;
+  background:rgba(25,25,25,.78);
+  box-shadow:inset 2px 2px #777,inset -2px -2px #111;
+}
+.heart-icon,.food-icon{filter:drop-shadow(1px 1px 0 #222)}
+
+/* Classic nine-slot hotbar treatment */
+.bottom-bar{gap:5px}
+.hotbar{
+  gap:2px;
+  padding:4px;
+  border:3px solid #171717;
+  border-radius:0;
+  background:rgba(35,35,35,.92);
+  box-shadow:inset 2px 2px #999,inset -2px -2px #111,0 3px 0 #111;
+}
+.slot-btn{
+  width:48px;
+  height:48px;
+  padding:3px;
+  border:2px solid #777;
+  border-radius:0;
+  background:#454545;
+  color:#fff;
+  box-shadow:inset 2px 2px #222,inset -2px -2px #777;
+  font-size:9px;
+}
+.slot-btn.active{
+  border:3px solid #fff;
+  outline:2px solid #111;
+  background:#666;
+  transform:translateY(-3px);
+  box-shadow:inset 2px 2px #aaa,inset -2px -2px #222;
+}
+.swatch{width:23px;height:23px;border:1px solid #ddd;image-rendering:pixelated}
+.slot-count{font-size:11px;font-weight:900;text-shadow:1px 1px #000,-1px -1px #000}
+.inv-btn{min-width:44px}
+
+/* Survival hearts and hunger stay clear of the mobile movement controls. */
+#survival-bars{z-index:2}
+.joystick-base{
+  border:3px solid rgba(255,255,255,.42);
+  border-radius:50%;
+  background:rgba(30,30,30,.32);
+  box-shadow:inset 0 0 0 5px rgba(0,0,0,.22);
+}
+.joystick-stick{
+  border:2px solid #ddd;
+  background:linear-gradient(#aaa,#666);
+  box-shadow:inset 2px 2px #ddd,inset -2px -2px #333,0 3px 5px #0009;
+}
+.touch-btn{
+  border:2px solid #171717;
+  border-radius:0;
+  background:linear-gradient(#777,#444);
+  box-shadow:inset 2px 2px #aaa,inset -2px -2px #222,0 3px 0 #111;
+  color:#fff;
+  text-shadow:1px 1px #111;
+}
+.break-btn{background:linear-gradient(#9a7447,#5d4328)}
+.break-progress{border-radius:0;background:#e6d36e;border:1px solid #222}
+
+/* Inventory and crafting become stone-grey Minecraft-style menus. */
+.inventory-modal{background:rgba(0,0,0,.68)}
+.inventory-card{
+  width:min(520px,100%);
+  max-height:88dvh;
+  overflow:auto;
+  padding:14px;
+  border:3px solid #171717;
+  border-radius:0;
+  background:#c6c6c6;
+  color:#222;
+  box-shadow:inset 3px 3px #fff,inset -3px -3px #555,0 8px 0 #111;
+}
+.inventory-header{
+  color:#222;
+  font-family:Nunito,system-ui,sans-serif;
+  font-size:18px;
+  text-shadow:1px 1px #fff;
+}
+.inventory-header .hud-btn{
+  color:#fff;
+  background:linear-gradient(#777,#444);
+}
+.inventory-grid{gap:5px}
+.inv-item{
+  min-height:72px;
+  border:2px solid #555;
+  border-radius:0;
+  background:#777;
+  color:#fff;
+  box-shadow:inset 2px 2px #aaa,inset -2px -2px #333;
+  text-shadow:1px 1px #222;
+}
+.craft-hint{color:#333}
+.craft-grid{gap:5px}
+.craft-slot{
+  border:2px solid #555;
+  border-radius:0;
+  background:#777;
+  color:#fff;
+  box-shadow:inset 2px 2px #aaa,inset -2px -2px #333;
+}
+.craft-result-row{
+  border:2px solid #555;
+  background:#aaa;
+  color:#222;
+}
+.craft-recipes button{
+  border:2px solid #555;
+  border-radius:0;
+  background:#777;
+  color:#fff;
+  box-shadow:inset 2px 2px #aaa,inset -2px -2px #333;
+}
+.toast{
+  border:2px solid #171717;
+  border-radius:0;
+  background:#333;
+  color:#fff;
+  box-shadow:inset 2px 2px #777,inset -2px -2px #111,0 3px 0 #111;
+}
+.emote-panel{
+  border:2px solid #171717;
+  border-radius:0;
+  background:#333;
+  box-shadow:inset 2px 2px #888,inset -2px -2px #111;
+}
+.emote-panel button{
+  border:2px solid #171717;
+  border-radius:0;
+  background:#666;
+  box-shadow:inset 2px 2px #aaa,inset -2px -2px #222;
+}
+@media(max-width:650px){
+  .slot-btn{width:clamp(31px,8.8vw,43px);height:44px}
+  .swatch{width:20px;height:20px}
+  .hotbar{gap:1px;padding:3px}
+  .bottom-bar{gap:3px;max-width:calc(100vw - 12px)}
+  .inventory-card{padding:10px;max-height:86dvh}
+  .inventory-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .inv-item{min-height:64px}
+}
